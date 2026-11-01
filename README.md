@@ -103,4 +103,23 @@ Android 인터넷 권한과 토큰 백업 제외 설정을 적용했습니다. i
 
 배포용 서명과 스토어 등록은 아직 구성하지 않았습니다.
 
+## Android 내부 테스트 파일과 검은 화면 확인
+
+`flutter build apk --release`로 만든 설치 파일은 `build/app/outputs/flutter-apk/app-release.apk`입니다. 현재 개발용 키로 서명하므로 팀 내부 테스트용이며, 스토어 배포 전 별도 서명 구성이 필요합니다. 받는 사람은 Android 휴대폰에 APK를 설치하면 되며 Android Studio나 가상 휴대폰은 필요하지 않습니다. 실제 휴대폰에서 로그인·조회·저장을 확인한 뒤 공유 범위를 넓힙니다.
+
+Windows에서는 실제 소스 폴더 경로도 영문이어야 합니다. 한글 경로를 가리키는 영문 연결 폴더만으로는 release의 AOT 빌드가 실패할 수 있습니다. 이 경우 `.git`, `.dart_tool`, `build`, `.idea`를 제외한 소스를 별도의 영문 경로에 복사한 뒤 그 폴더에서 빌드합니다. 생성한 APK만 원래 프로젝트로 복사하고, 임시 복사본에서 소스를 수정하지 않습니다.
+
+가상 휴대폰 화면이 검으면 앱 오류로 단정하기 전에 전원 상태를 확인합니다. 이번 재현에서는 앱 프로세스가 살아 있고 `dumpsys power`에 `mWakefulness=Asleep`, `mLastSleepReason=timeout`이 표시되었습니다. 기기를 깨운 뒤 로그인 화면이 정상 표시되었습니다. Java의 `WARNING: A restricted method...` 문구 자체는 빌드 실패를 뜻하지 않습니다.
+
+개발용 에뮬레이터에서만 화면 꺼짐 시간을 늘릴 수 있습니다. 아래 설정은 APK에 포함되지 않으며 실제 사용자 휴대폰에는 적용하지 않습니다. `emulator-5554`는 현재 연결된 기기 번호로 바꿉니다.
+
+```powershell
+adb -s emulator-5554 emu power ac on
+adb -s emulator-5554 shell svc power stayon true
+adb -s emulator-5554 shell settings put system screen_off_timeout 2147483647
+adb -s emulator-5554 shell input keyevent KEYCODE_WAKEUP
+```
+
+빌드와 IDE를 함께 실행할 때 자원 사용량을 제한하도록 Gradle 최대 메모리 3GB, 작업자 2개, 병렬 빌드 비활성화를 적용했습니다. 이는 자동 화면 꺼짐과 별개의 빌드 자원 설정입니다.
+
 API 문서: https://temi.hylink.kr/docs
