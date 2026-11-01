@@ -9,6 +9,7 @@ import '../core/care_models.dart';
 import '../core/care_repository.dart';
 import '../core/dashboard_controller.dart';
 import 'care_widgets.dart';
+import 'write_widgets.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.auth});
@@ -22,6 +23,10 @@ class _HomeScreenState extends State<HomeScreen> {
   String query = '';
   bool onlyRequests = false;
   int? staffSelectedId;
+  Future<void> _refresh() async {
+    if (!widget.auth.saving) await dashboard.load();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ? null
             : data.requestsFor(summary.resident.id),
         requestsError: data.requestsError,
-        onRefresh: dashboard.load,
+        onRefresh: _refresh,
       ),
     ],
   );
@@ -89,9 +94,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
                 .toList(),
-            onChanged: (id) {
-              if (id != null) dashboard.select(id);
-            },
+            onChanged: widget.auth.saving
+                ? null
+                : (id) {
+                    if (id != null) dashboard.select(id);
+                  },
           ),
           const SizedBox(height: 24),
         ],
@@ -101,6 +108,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 .where((r) => r.residentId == null)
                 .toList(),
             title: '공통 확인 요청',
+            repository: dashboard.repository,
+            onChanged: _refresh,
+            globalOnly: true,
           ),
           const SizedBox(height: 20),
         ],
@@ -167,6 +177,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 .where((r) => r.residentId == null)
                 .toList(),
             title: '공통 확인 요청',
+            repository: dashboard.repository,
+            onChanged: _refresh,
+            globalOnly: true,
           ),
           const SizedBox(height: 20),
         ],
@@ -252,9 +265,11 @@ class _HomeScreenState extends State<HomeScreen> {
             data != null &&
             data.residents.any((s) => s.resident.id == staffSelectedId);
         return PopScope(
-          canPop: !inDetail,
+          canPop: !inDetail && !widget.auth.saving,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && inDetail) setState(() => staffSelectedId = null);
+            if (!didPop && inDetail && !widget.auth.saving) {
+              setState(() => staffSelectedId = null);
+            }
           },
           child: Scaffold(
             appBar: AppBar(
@@ -263,7 +278,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ? IconButton(
                       key: const Key('back-to-list'),
                       tooltip: '전체 목록으로',
-                      onPressed: () => setState(() => staffSelectedId = null),
+                      onPressed: widget.auth.saving
+                          ? null
+                          : () => setState(() => staffSelectedId = null),
                       icon: const Icon(Icons.arrow_back),
                     )
                   : null,
@@ -278,12 +295,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(
                   key: const Key('refresh'),
                   tooltip: '새로고침',
-                  onPressed: dashboard.loading ? null : dashboard.load,
+                  onPressed: dashboard.loading || widget.auth.saving
+                      ? null
+                      : _refresh,
                   icon: const Icon(Icons.refresh),
                 ),
                 TextButton(
                   key: const Key('logout'),
-                  onPressed: widget.auth.busy ? null : widget.auth.logout,
+                  onPressed: widget.auth.busy || widget.auth.saving
+                      ? null
+                      : widget.auth.logout,
                   child: const Text('로그아웃'),
                 ),
                 const SizedBox(width: 8),
@@ -291,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             body: SafeArea(
               child: RefreshIndicator(
-                onRefresh: dashboard.load,
+                onRefresh: _refresh,
                 child: ListView(
                   key: const Key('home-scroll'),
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -338,13 +359,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                     : '새로고침하지 못해 이전 정보를 표시합니다. ${dashboard.error}',
                               ),
                               TextButton(
-                                onPressed: dashboard.load,
+                                onPressed: widget.auth.saving ? null : _refresh,
                                 child: const Text('다시 불러오기'),
                               ),
                               const SizedBox(height: 16),
                             ],
                             if (data != null) ...[
                               guardian ? _guardian(data) : _staff(data),
+                              const SizedBox(height: 16),
+                              CompletedRequests(
+                                repository: dashboard.repository,
+                                title: '전체 처리 기록 보기',
+                              ),
                               const SizedBox(height: 22),
                               Text(
                                 '마지막 조회 ${displayTime(data.loadedAt)}',

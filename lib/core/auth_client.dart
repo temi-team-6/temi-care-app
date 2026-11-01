@@ -33,9 +33,16 @@ class AppUser {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.unauthorized = false});
+  const ApiException(
+    this.message, {
+    this.unauthorized = false,
+    this.statusCode,
+    this.uncertain = false,
+  });
   final String message;
   final bool unauthorized;
+  final int? statusCode;
+  final bool uncertain;
 }
 
 class AuthClient {
@@ -117,9 +124,36 @@ class AuthClient {
     ),
   );
 
+  Future<Map<String, dynamic>> postObject(
+    String path,
+    String token,
+    Map<String, dynamic> body,
+  ) async {
+    final result = await _request(
+      () => _client.post(
+        Uri.parse('$_baseUrl/$path'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode(body),
+      ),
+      writing: true,
+    );
+    if (result is! Map<String, dynamic>) {
+      throw const ApiException(
+        '저장 응답을 확인하지 못했습니다. 기록을 조회해 저장 여부를 확인해 주세요.',
+        uncertain: true,
+      );
+    }
+    return result;
+  }
+
   Future<Object?> _request(
     Future<http.Response> Function() send, {
     bool login = false,
+    bool writing = false,
   }) async {
     try {
       final response = await send().timeout(_timeout);
@@ -127,27 +161,61 @@ class AuthClient {
         throw ApiException(
           login ? '아이디 또는 비밀번호를 확인해 주세요.' : '로그인이 만료되었습니다. 다시 로그인해 주세요.',
           unauthorized: true,
+          statusCode: response.statusCode,
         );
       }
       if (response.statusCode == 403) {
-        throw const ApiException('이 정보에 접근할 권한이 없습니다.');
+        throw const ApiException('이 정보에 접근할 권한이 없습니다.', statusCode: 403);
       }
       if (response.statusCode == 404) {
-        throw const ApiException('요청한 정보를 찾을 수 없습니다. 새로고침해 주세요.');
+        throw const ApiException(
+          '요청한 정보를 찾을 수 없습니다. 새로고침해 주세요.',
+          statusCode: 404,
+        );
+      }
+      if (response.statusCode == 409) {
+        throw const ApiException(
+          '이미 처리되었거나 종료된 요청입니다. 상태를 다시 확인해 주세요.',
+          statusCode: 409,
+        );
+      }
+      if (response.statusCode == 422) {
+        throw const ApiException('입력 내용을 확인해 주세요.', statusCode: 422);
       }
       if (response.statusCode == 429) {
         throw const ApiException('요청이 많습니다. 잠시 후 다시 시도해 주세요.');
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw const ApiException('서버 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        throw ApiException(
+          writing && response.statusCode >= 500
+              ? '저장 결과를 확인하지 못했습니다. 기록을 조회해 저장 여부를 확인해 주세요.'
+              : '서버 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+          statusCode: response.statusCode,
+          uncertain: writing && response.statusCode >= 500,
+        );
       }
       return jsonDecode(utf8.decode(response.bodyBytes));
     } on TimeoutException {
-      throw const ApiException('서버 응답이 늦어지고 있습니다. 다시 시도해 주세요.');
+      throw ApiException(
+        writing
+            ? '응답이 늦어 저장 여부를 확인하지 못했습니다. 기록을 먼저 확인해 주세요.'
+            : '서버 응답이 늦어지고 있습니다. 다시 시도해 주세요.',
+        uncertain: writing,
+      );
     } on http.ClientException {
-      throw const ApiException('서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.');
+      throw ApiException(
+        writing
+            ? '연결이 끊겨 저장 여부를 확인하지 못했습니다. 기록을 먼저 확인해 주세요.'
+            : '서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.',
+        uncertain: writing,
+      );
     } on FormatException {
-      throw const ApiException('서버 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      throw ApiException(
+        writing
+            ? '저장 응답을 읽지 못했습니다. 기록을 먼저 확인해 주세요.'
+            : '서버 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        uncertain: writing,
+      );
     }
   }
 

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../core/auth_client.dart';
 import '../core/care_models.dart';
 import '../core/care_repository.dart';
+import 'write_widgets.dart';
 
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({super.key, required this.child, this.padding = 20});
@@ -232,10 +234,18 @@ class RequestSection extends StatelessWidget {
   const RequestSection({
     super.key,
     required this.requests,
+    required this.repository,
+    required this.onChanged,
+    this.residentId,
+    this.globalOnly = false,
     this.error,
     this.title = '확인할 내용',
   });
   final List<CareRequest>? requests;
+  final CareRepository repository;
+  final Future<void> Function() onChanged;
+  final int? residentId;
+  final bool globalOnly;
   final String? error;
   final String title;
   @override
@@ -268,6 +278,13 @@ class RequestSection extends StatelessWidget {
                   CareBadge(request.priorityLabel, urgent: request.urgent),
                   const SizedBox(height: 10),
                   Text(request.text, style: const TextStyle(height: 1.6)),
+                  const SizedBox(height: 12),
+                  RequestAnswerCard(
+                    key: ValueKey('request-${request.id}'),
+                    request: request,
+                    repository: repository,
+                    onChanged: onChanged,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     displayTime(request.createdAt),
@@ -279,6 +296,11 @@ class RequestSection extends StatelessWidget {
                 ],
               ),
             ),
+        CompletedRequests(
+          repository: repository,
+          residentId: residentId,
+          globalOnly: globalOnly,
+        ),
       ],
     ),
   );
@@ -308,7 +330,27 @@ class _ResidentDetailsState extends State<ResidentDetails> {
   String? error;
   String? notesError;
   bool loading = true;
+  bool notesLoading = false;
   int limit = 5;
+
+  Future<void> _reloadNotes() async {
+    if (notesLoading) return;
+    setState(() {
+      notesLoading = true;
+      notesError = null;
+    });
+    try {
+      final latest = await widget.repository.observations(
+        widget.summary.resident.id,
+      );
+      if (mounted) setState(() => notes = latest);
+    } catch (e) {
+      if (mounted) setState(() => notesError = errorMessage(e));
+    } finally {
+      if (mounted) setState(() => notesLoading = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -518,8 +560,26 @@ class _ResidentDetailsState extends State<ResidentDetails> {
           ),
         ),
         const SizedBox(height: 20),
-        RequestSection(requests: widget.requests, error: widget.requestsError),
+        RequestSection(
+          requests: widget.requests,
+          error: widget.requestsError,
+          repository: widget.repository,
+          residentId: widget.summary.resident.id,
+          onChanged: widget.onRefresh,
+        ),
         const SizedBox(height: 20),
+        if (widget.repository.auth.user?.role == UserRole.staff) ...[
+          SurfaceCard(
+            child: NoteComposer(
+              key: ValueKey('note-composer-${widget.summary.resident.id}'),
+              repository: widget.repository,
+              resident: profile!,
+              onSaved: _reloadNotes,
+              onCheck: _reloadNotes,
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
         _history(),
         const SizedBox(height: 20),
         SurfaceCard(
@@ -531,13 +591,18 @@ class _ResidentDetailsState extends State<ResidentDetails> {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 14),
+              if (notesLoading)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 14),
+                  child: LinearProgressIndicator(),
+                ),
               if (notesError != null) ...[
                 Text(
                   notesError!,
                   style: const TextStyle(color: Color(0xFF963D26), height: 1.6),
                 ),
                 TextButton(
-                  onPressed: _load,
+                  onPressed: notesLoading ? null : _reloadNotes,
                   child: const Text('관찰 기록 다시 불러오기'),
                 ),
               ] else if (notes == null || notes!.isEmpty)

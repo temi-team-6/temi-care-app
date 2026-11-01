@@ -27,15 +27,89 @@ class CareRepository {
     return items;
   }
 
-  Future<List<CareRequest>> requests() async {
-    final items = await _list('requests?status=pending', CareRequest.fromJson);
+  Future<List<CareRequest>> requests({String? status = 'pending'}) async {
+    final items = await _list(
+      status == null ? 'requests' : 'requests?status=$status',
+      CareRequest.fromJson,
+    );
     final role = auth.user?.role == UserRole.guardian ? 'guardian' : 'staff';
-    final scoped = items.where((r) => r.role == role).toList();
+    final scoped = items
+        .where((r) => r.role == role && (status == null || r.status == status))
+        .toList();
     scoped.sort((a, b) {
+      if (status == 'answered') {
+        return (b.answeredAt ?? b.createdAt).compareTo(
+          a.answeredAt ?? a.createdAt,
+        );
+      }
       final priority = a.rank.compareTo(b.rank);
       return priority != 0 ? priority : b.createdAt.compareTo(a.createdAt);
     });
     return scoped;
+  }
+
+  Future<CareRequest?> request(int id) async {
+    final all = await requests(status: null);
+    return all.where((r) => r.id == id).firstOrNull;
+  }
+
+  Future<CareRequest> answerRequest(CareRequest request, String answer) async {
+    final role = auth.user?.role == UserRole.guardian ? 'guardian' : 'staff';
+    if (request.role != role || auth.user == null) {
+      throw const ApiException('이 요청에 답변할 권한이 없습니다.');
+    }
+    if (request.status != 'pending') {
+      throw const ApiException('이미 종료된 요청입니다.', statusCode: 409);
+    }
+    final value = answer.trim();
+    if (value.isEmpty) throw const ApiException('답변을 입력하거나 선택해 주세요.');
+    if (request.options.isNotEmpty && !request.options.contains(value)) {
+      throw const ApiException('제공된 답변 중 하나를 선택해 주세요.');
+    }
+    final json = await auth.postObject('requests/${request.id}/answer', {
+      'answer': value,
+    });
+    try {
+      final saved = CareRequest.fromJson(json);
+      if (saved.id != request.id ||
+          saved.status != 'answered' ||
+          saved.answer != value) {
+        throw const ApiException(
+          '답변 저장 결과를 확인하지 못했습니다. 요청 상태를 확인해 주세요.',
+          uncertain: true,
+        );
+      }
+      return saved;
+    } on TypeError {
+      throw const ApiException(
+        '답변 저장 응답을 읽지 못했습니다. 요청 상태를 확인해 주세요.',
+        uncertain: true,
+      );
+    } on FormatException {
+      throw const ApiException(
+        '답변 저장 응답을 읽지 못했습니다. 요청 상태를 확인해 주세요.',
+        uncertain: true,
+      );
+    }
+  }
+
+  Future<int> saveObservation(int residentId, String text) async {
+    if (auth.user?.role != UserRole.staff) {
+      throw const ApiException('현장 메모는 요양사 계정에서 작성할 수 있습니다.');
+    }
+    final value = text.trim();
+    if (value.isEmpty) throw const ApiException('메모 내용을 입력해 주세요.');
+    final json = await auth.postObject('residents/$residentId/observations', {
+      'text': value,
+    });
+    final id = json['id'];
+    if (id is! int) {
+      throw const ApiException(
+        '메모 저장 응답을 확인하지 못했습니다. 관찰 기록을 확인해 주세요.',
+        uncertain: true,
+      );
+    }
+    return id;
   }
 
   Future<Resident> resident(int id) async {

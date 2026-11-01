@@ -27,6 +27,7 @@ class AuthController extends ChangeNotifier {
   AppUser? user;
   bool initializing = true;
   bool busy = false;
+  bool saving = false;
   String? error;
   bool _disposed = false;
   String? _token;
@@ -84,7 +85,7 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    if (busy) return;
+    if (busy || saving) return;
     busy = true;
     error = null;
     _update();
@@ -134,6 +135,21 @@ class AuthController extends ChangeNotifier {
       _authorized((token) => client.getList(path, token));
   Future<Map<String, dynamic>> getObject(String path) =>
       _authorized((token) => client.getObject(path, token));
+
+  Future<Map<String, dynamic>> postObject(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    if (saving) throw const ApiException('다른 내용을 저장 중입니다. 잠시 기다려 주세요.');
+    saving = true;
+    _update();
+    try {
+      return await _authorized((token) => client.postObject(path, token, body));
+    } finally {
+      saving = false;
+      _update();
+    }
+  }
 
   @override
   void dispose() {

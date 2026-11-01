@@ -20,6 +20,10 @@ class CareRequest {
     required this.text,
     required this.kind,
     required this.createdAt,
+    this.options = const [],
+    this.status = 'pending',
+    this.answer,
+    this.answeredAt,
   });
   factory CareRequest.fromJson(Map<String, dynamic> json) => CareRequest(
     id: json['id'] as int,
@@ -29,6 +33,12 @@ class CareRequest {
     text: json['text'] as String,
     kind: json['kind'] as String,
     createdAt: DateTime.parse(json['created_at'] as String),
+    options: (json['options'] as List<dynamic>? ?? []).cast<String>(),
+    status: json['status'] as String? ?? 'pending',
+    answer: json['answer'] as String?,
+    answeredAt: json['answered_at'] == null
+        ? null
+        : DateTime.parse(json['answered_at'] as String),
   );
   final int id;
   final int? residentId;
@@ -37,6 +47,10 @@ class CareRequest {
   final String text;
   final String kind;
   final DateTime createdAt;
+  final List<String> options;
+  final String status;
+  final String? answer;
+  final DateTime? answeredAt;
   bool get urgent => priority == 'urgent';
   int get rank => switch (priority) {
     'urgent' => 0,
@@ -95,15 +109,18 @@ class SessionRecord {
 
 class Observation {
   const Observation({
+    required this.id,
     required this.text,
     required this.source,
     required this.createdAt,
   });
   factory Observation.fromJson(Map<String, dynamic> json) => Observation(
+    id: json['id'] as int,
     text: json['text'] as String,
     source: json['source'] as String,
     createdAt: DateTime.parse(json['created_at'] as String),
   );
+  final int id;
   final String text;
   final String source;
   final DateTime createdAt;

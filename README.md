@@ -15,8 +15,12 @@ Flutter 앱 하나에서 서버가 확인한 역할에 따라 보호자·요양�
 - 실제 서버의 어르신 목록·상세, 최근 검사 이력, 관찰 기록, 대기 확인 요청 조회
 - 빈 목록과 조회 실패를 구분하고, 시연용 가상 기록을 표시
 - 당겨서 새로고침, 데이터 API의 로그인 만료 시 로그인 화면으로 복귀
+- 보호자 질문 응답·요양사 확인 결과 저장: 서버 선택지 또는 직접 입력, 처리 완료 기록 재조회
+- 요양사 현장 메모 작성·서버 저장·관찰 기록 재조회
+- 저장 중 화면 전환·로그아웃·중복 제출 방지, 오류 시 입력 유지
+- 응답 손실로 저장 여부가 불확실하면 자동 재전송 대신 서버 기록 확인
 
-이번 단계는 조회 기능입니다. 질문 응답 제출, 현장 메모 작성·저장, 주간 리포트 집계, WebSocket 자동 갱신은 아직 구현하지 않았습니다. FCM과 영상통화는 현재 범위에서 제외합니다. 요청이 없다는 표시를 건강 상태가 정상이라는 뜻으로 사용하지 않습니다.
+조회와 질문 응답·현장 메모 저장까지 구현했습니다. 주간 리포트 집계와 WebSocket 자동 갱신, 어르신 등록은 아직 구현하지 않았습니다. FCM과 영상통화는 현재 범위에서 제외합니다. 요청이 없다는 표시를 건강 상태가 정상이라는 뜻으로 사용하지 않습니다.
 
 화면 보기: [보호자 홈](docs/screenshots/guardian-home.png) · [요양사 홈](docs/screenshots/staff-home.png)
 
@@ -63,6 +67,20 @@ flutter test integration_test/login_flow_test.dart -d emulator-5554 --dart-defin
 
 실제 서버 검사 순서: 잘못된 비밀번호 → 첫 보호자의 상세·검사 기록 → 세션 복원 → 다른 보호자의 연결 범위 → 요양사 다인 목록·상세·검색 → 로그아웃. 서버 데이터는 조회만 하며 검사 후 기기의 테스트 로그인 상태를 제거합니다.
 
+저장 기능 검사:
+
+```powershell
+# 서버를 바꾸지 않고 실제 Android 화면에서 응답·확인·메모 흐름을 검사
+flutter test integration_test/write_flow_test.dart -d emulator-5554
+
+# 실제 서버 테스트 계정에 테스트 메모 한 건을 남겨 저장·재조회도 검사
+flutter test integration_test/write_flow_test.dart -d emulator-5554 --dart-define=ALLOW_LIVE_WRITES=true --dart-define=TEST_PASSWORD=<테스트_비밀번호>
+```
+
+실제 쓰기 검사는 `[앱 연동 테스트] 실제 관찰이 아닌 저장·재조회 확인용 메모`로 표시된 기록을 남깁니다. 실제 질문을 임의로 생성하거나 답변하지 않습니다. 대기 질문이 없는 경우 응답·확인 요청 POST는 서버 계약을 따르는 테스트 응답으로 검증합니다.
+
+서버가 저장 중복 방지 키를 제공하지 않으므로, 앱은 저장 요청을 자동 재시도하지 않습니다. 이미 처리된 요청은 409 응답 후 상태를 재조회하며, 메모 응답을 받지 못한 경우 입력을 유지하고 관찰 기록 확인을 안내합니다.
+
 ## 파일 찾기
 
 - `lib/core/auth_client.dart`: 서버 통신과 응답 처리
@@ -72,9 +90,12 @@ flutter test integration_test/login_flow_test.dart -d emulator-5554 --dart-defin
 - `lib/screens/care_widgets.dart`: 어르신 상세·검사 이력·요청·관찰 기록
 - `lib/core/care_repository.dart`: 어르신·검사·요청 데이터 조회와 동시 요청 제한
 - `lib/core/dashboard_controller.dart`: 화면 데이터·선택·새로고침 상태
+- `lib/screens/write_widgets.dart`: 선택형·직접 입력 답변, 완료 기록, 현장 메모 작성
 - `test/auth_test.dart`: 오류·권한·화면 자동 검사
 - `test/dashboard_test.dart`, `test/care_repository_test.dart`: 역할별 조회·필터·정렬·부분 실패·만료 검사
+- `test/write_repository_test.dart`, `test/write_widgets_test.dart`: 저장·재조회·권한·중복·응답 손실 검사
 - `integration_test/login_flow_test.dart`: 실제 Android와 서버 연결 검사
+- `integration_test/write_flow_test.dart`: Android 입력·저장 흐름과 선택적 실제 메모 저장 검사
 
 ## 플랫폼
 
