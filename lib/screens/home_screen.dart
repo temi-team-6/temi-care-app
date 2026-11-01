@@ -12,6 +12,8 @@ import '../core/live_updates.dart';
 import 'care_widgets.dart';
 import 'write_widgets.dart';
 import 'resident_registration.dart';
+import 'weekly_report_screen.dart';
+import 'chat_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -34,10 +36,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool onlyRequests = false;
   int? staffSelectedId;
   bool addingResident = false;
+  int? reportResidentId;
+  int? chatResidentId;
   bool get _allowLiveRefresh =>
       !widget.auth.saving &&
       !widget.auth.hasPendingInput &&
       !addingResident &&
+      chatResidentId == null &&
       widget.auth.user != null;
   Future<void> _refresh() async {
     if (!widget.auth.saving) await dashboard.load();
@@ -93,6 +98,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       PersonHeading(summary.resident),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            key: const Key('open-weekly-report'),
+            onPressed: widget.auth.saving
+                ? null
+                : () => setState(() => reportResidentId = summary.resident.id),
+            icon: const Icon(Icons.bar_chart),
+            label: const Text('주간 리포트'),
+          ),
+          if (widget.auth.user?.role == UserRole.guardian)
+            OutlinedButton.icon(
+              key: const Key('open-chat'),
+              onPressed: widget.auth.saving
+                  ? null
+                  : () => setState(() => chatResidentId = summary.resident.id),
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: const Text('질문 챗봇'),
+            ),
+        ],
+      ),
       const SizedBox(height: 22),
       ResidentDetails(
         key: ValueKey(
@@ -328,9 +357,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             data != null &&
             data.residents.any((s) => s.resident.id == staffSelectedId);
         final registering = !guardian && addingResident;
-        final hasBack = inDetail || registering;
+        final subview = reportResidentId != null || chatResidentId != null;
+        final hasBack = inDetail || registering || subview;
+        final viewed = data?.residents
+            .where((s) => s.resident.id == (reportResidentId ?? chatResidentId))
+            .firstOrNull;
         void back() => setState(() {
-          if (registering) {
+          if (subview) {
+            reportResidentId = null;
+            chatResidentId = null;
+          } else if (registering) {
             addingResident = false;
           } else {
             staffSelectedId = null;
@@ -349,7 +385,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               leading: hasBack
                   ? IconButton(
                       key: const Key('back-to-list'),
-                      tooltip: '전체 목록으로',
+                      tooltip: subview ? '어르신 상세로' : '전체 목록으로',
                       onPressed: widget.auth.saving ? null : back,
                       icon: const Icon(Icons.arrow_back),
                     )
@@ -438,13 +474,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               const SizedBox(height: 16),
                             ],
                             if (!registering && data != null) ...[
-                              guardian ? _guardian(data) : _staff(data),
+                              if (subview && viewed == null)
+                                const Text('어르신 정보를 확인할 수 없습니다. 목록으로 돌아가 주세요.')
+                              else if (reportResidentId != null)
+                                WeeklyReportScreen(
+                                  key: ValueKey('report-$reportResidentId'),
+                                  summary: viewed!,
+                                  onRefresh: _refresh,
+                                )
+                              else if (chatResidentId != null)
+                                ChatScreen(
+                                  key: ValueKey('chat-$chatResidentId'),
+                                  resident: viewed!.resident,
+                                  repository: dashboard.repository,
+                                  onRecords: () {
+                                    back();
+                                    unawaited(_refresh());
+                                  },
+                                )
+                              else
+                                guardian ? _guardian(data) : _staff(data),
                               const SizedBox(height: 16),
-                              CompletedRequests(
-                                repository: dashboard.repository,
-                                title: '전체 처리 기록 보기',
-                                revision: data.loadedAt,
-                              ),
+                              if (!subview)
+                                CompletedRequests(
+                                  repository: dashboard.repository,
+                                  title: '전체 처리 기록 보기',
+                                  revision: data.loadedAt,
+                                ),
                               const SizedBox(height: 22),
                               Text(
                                 '마지막 조회 ${displayTime(data.loadedAt)}',

@@ -1,10 +1,40 @@
 import 'auth_client.dart';
 import 'auth_controller.dart';
 import 'care_models.dart';
+import 'weekly_report.dart';
 
 class CareRepository {
   const CareRepository(this.auth);
   final AuthController auth;
+
+  Future<ChatReply> chat(int residentId, String message) async {
+    if (auth.user?.role != UserRole.guardian) {
+      throw const ApiException('질문 챗봇은 보호자 계정에서 사용할 수 있습니다.');
+    }
+    final text = message.trim();
+    if (text.isEmpty || text.length > 2000) {
+      throw const ApiException('질문을 1~2000자로 입력해 주세요.');
+    }
+    final json = await auth.postObject('chat', {
+      'resident_id': residentId,
+      'message': text,
+    });
+    try {
+      final reply = ChatReply.fromJson(json);
+      if (reply.text.trim().isEmpty) throw const FormatException('Empty reply');
+      return reply;
+    } on TypeError {
+      throw const ApiException(
+        '질문은 저장됐을 수 있으나 답변을 읽지 못했습니다. 관찰 기록을 확인해 주세요.',
+        uncertain: true,
+      );
+    } on FormatException {
+      throw const ApiException(
+        '질문은 저장됐을 수 있으나 답변을 읽지 못했습니다. 관찰 기록을 확인해 주세요.',
+        uncertain: true,
+      );
+    }
+  }
 
   Future<List<T>> _list<T>(
     String path,
