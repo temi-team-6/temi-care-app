@@ -61,6 +61,10 @@ void main() {
             200,
           );
         }
+        if (request.url.path == '/api/residents' ||
+            request.url.path == '/api/requests') {
+          return http.Response('[]', 200);
+        }
         expect(request.url.path, '/api/me');
         expect(request.headers['Authorization'], 'Bearer test-token');
         return account(role);

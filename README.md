@@ -10,8 +10,21 @@ Flutter 앱 하나에서 서버가 확인한 역할에 따라 보호자·요양�
 - 기기의 보안 저장소에 토큰 보관, 앱 재시작 시 서버에 재검증
 - 로그아웃 시 저장된 토큰 삭제
 - 연결 실패·응답 지연·만료된 로그인·지원하지 않는 역할 처리
+- 보호자 홈: 연결된 어르신이 한 명이면 상세 정보로 바로 진입, 여러 명이면 상단 선택으로 전환
+- 요양사 홈: 담당 인원·대기 요청 수, 요청 우선순위 정렬, 이름 검색·요청 필터, 어르신 상세 진입
+- 실제 서버의 어르신 목록·상세, 최근 검사 이력, 관찰 기록, 대기 확인 요청 조회
+- 빈 목록과 조회 실패를 구분하고, 시연용 가상 기록을 표시
+- 당겨서 새로고침, 데이터 API의 로그인 만료 시 로그인 화면으로 복귀
 
-리포트·질문 응답·현장 메모·알림은 준비 중으로 표시합니다. 아직 데이터 조회·저장 기능은 연결하지 않았습니다. FCM과 영상통화는 이번 범위에서 제외하며 WebSocket은 다음 단계입니다.
+이번 단계는 조회 기능입니다. 질문 응답 제출, 현장 메모 작성·저장, 주간 리포트 집계, WebSocket 자동 갱신은 아직 구현하지 않았습니다. FCM과 영상통화는 현재 범위에서 제외합니다. 요청이 없다는 표시를 건강 상태가 정상이라는 뜻으로 사용하지 않습니다.
+
+화면 보기: [보호자 홈](docs/screenshots/guardian-home.png) · [요양사 홈](docs/screenshots/staff-home.png)
+
+## 버전 관리
+
+팀 비공개 저장소: https://github.com/temi-team-6/temi-care-app
+
+검증된 기능 단위로 로컬 Git 이력을 남기고 팀 저장소에 push합니다. 소스·문서·테스트를 관리하며 빌드 파일, 비밀번호, 토큰, PC별 설정은 제외합니다.
 
 ## 실행
 
@@ -48,7 +61,7 @@ flutter test test
 flutter test integration_test/login_flow_test.dart -d emulator-5554 --dart-define=TEST_PASSWORD=<테스트_비밀번호>
 ```
 
-실제 서버 검사 순서: 잘못된 비밀번호 → 보호자 로그인 → 보안 저장소에서 세션 복원 → 로그아웃 → 요양사 로그인 → 로그아웃. 검사 후 테스트 계정의 로그인 상태를 제거합니다.
+실제 서버 검사 순서: 잘못된 비밀번호 → 첫 보호자의 상세·검사 기록 → 세션 복원 → 다른 보호자의 연결 범위 → 요양사 다인 목록·상세·검색 → 로그아웃. 서버 데이터는 조회만 하며 검사 후 기기의 테스트 로그인 상태를 제거합니다.
 
 ## 파일 찾기
 
@@ -56,7 +69,11 @@ flutter test integration_test/login_flow_test.dart -d emulator-5554 --dart-defin
 - `lib/core/auth_controller.dart`: 로그인 상태와 보안 저장소
 - `lib/screens/login_screen.dart`: 로그인 화면
 - `lib/screens/home_screen.dart`: 역할별 홈 화면
+- `lib/screens/care_widgets.dart`: 어르신 상세·검사 이력·요청·관찰 기록
+- `lib/core/care_repository.dart`: 어르신·검사·요청 데이터 조회와 동시 요청 제한
+- `lib/core/dashboard_controller.dart`: 화면 데이터·선택·새로고침 상태
 - `test/auth_test.dart`: 오류·권한·화면 자동 검사
+- `test/dashboard_test.dart`, `test/care_repository_test.dart`: 역할별 조회·필터·정렬·부분 실패·만료 검사
 - `integration_test/login_flow_test.dart`: 실제 Android와 서버 연결 검사
 
 ## 플랫폼

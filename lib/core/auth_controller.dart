@@ -29,6 +29,8 @@ class AuthController extends ChangeNotifier {
   bool busy = false;
   String? error;
   bool _disposed = false;
+  String? _token;
+  int _generation = 0;
   void _update() {
     if (!_disposed) notifyListeners();
   }
@@ -36,7 +38,11 @@ class AuthController extends ChangeNotifier {
   Future<void> restore() async {
     try {
       final token = await store.read();
-      if (token != null && token.isNotEmpty) user = await client.me(token);
+      if (token != null && token.isNotEmpty) {
+        user = await client.me(token);
+        _token = token;
+        _generation++;
+      }
     } on ApiException catch (e) {
       error = e.message;
       if (e.unauthorized) {
@@ -64,6 +70,8 @@ class AuthController extends ChangeNotifier {
       // Identity and role come from the protected endpoint, never the input ID.
       final verifiedUser = await client.me(token);
       await store.save(token);
+      _token = token;
+      _generation++;
       user = verifiedUser;
     } on ApiException catch (e) {
       error = e.message;
@@ -82,6 +90,8 @@ class AuthController extends ChangeNotifier {
     _update();
     try {
       await store.clear();
+      _token = null;
+      _generation++;
       user = null;
     } catch (_) {
       error = '로그인 정보를 지우지 못했습니다. 로그아웃을 다시 시도해 주세요.';
@@ -90,6 +100,40 @@ class AuthController extends ChangeNotifier {
       _update();
     }
   }
+
+  Future<T> _authorized<T>(Future<T> Function(String token) request) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) {
+      throw const ApiException('다시 로그인해 주세요.', unauthorized: true);
+    }
+    try {
+      return await request(token);
+    } on ApiException catch (e) {
+      if (e.unauthorized && generation == _generation && !_disposed) {
+        _token = null;
+        _generation++;
+        user = null;
+        error = e.message;
+        busy = true;
+        _update();
+        try {
+          await store.clear();
+        } catch (_) {
+          /* A new login can replace it. */
+        } finally {
+          busy = false;
+          _update();
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<dynamic>> getList(String path) =>
+      _authorized((token) => client.getList(path, token));
+  Future<Map<String, dynamic>> getObject(String path) =>
+      _authorized((token) => client.getObject(path, token));
 
   @override
   void dispose() {

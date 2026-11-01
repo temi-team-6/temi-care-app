@@ -95,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Form(
                     key: _form,
                     child: AutofillGroup(
-                        onDisposeAction: AutofillContextAction.cancel,
+                      onDisposeAction: AutofillContextAction.cancel,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

@@ -1,204 +1,371 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../core/auth_client.dart';
 import '../core/auth_controller.dart';
+import '../core/care_models.dart';
+import '../core/care_repository.dart';
+import '../core/dashboard_controller.dart';
+import 'care_widgets.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.auth});
   final AuthController auth;
   @override
-  Widget build(BuildContext context) {
-    final user = auth.user!;
-    final guardian = user.role == UserRole.guardian;
-    final features = guardian
-        ? const [
-            (Icons.insights_outlined, '주간 리포트', '한 주의 기록과 일상 변화를 살펴봐요.'),
-            (Icons.chat_bubble_outline, '질문과 응답', '수면과 컨디션에 대한 질문에 답해요.'),
-            (Icons.notifications_none, '변화 알림', '함께 확인할 변화 소식을 모아봐요.'),
-          ]
-        : const [
-            (Icons.task_alt_outlined, '확인 요청', '현장에서 확인할 요청을 살펴봐요.'),
-            (Icons.edit_note_outlined, '현장 메모', '관찰한 일상과 컨디션을 기록해요.'),
-            (Icons.notifications_none, '우선순위 알림', '먼저 살펴야 할 소식을 확인해요.'),
-          ];
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: canvas,
-        title: const Text(
-          'temi care',
-          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.7),
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final DashboardController dashboard;
+  String query = '';
+  bool onlyRequests = false;
+  int? staffSelectedId;
+  @override
+  void initState() {
+    super.initState();
+    dashboard = DashboardController(CareRepository(widget.auth));
+    unawaited(dashboard.load());
+  }
+
+  @override
+  void dispose() {
+    dashboard.dispose();
+    super.dispose();
+  }
+
+  Widget _person(ResidentSummary summary, DashboardData data) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      PersonHeading(summary.resident),
+      const SizedBox(height: 22),
+      ResidentDetails(
+        key: ValueKey(
+          '${summary.resident.id}-${data.loadedAt.microsecondsSinceEpoch}',
         ),
-        actions: [
-          TextButton(
-            key: const Key('logout'),
-            onPressed: auth.busy ? null : auth.logout,
-            child: const Text('로그아웃'),
-          ),
-          const SizedBox(width: 12),
-        ],
+        repository: dashboard.repository,
+        summary: summary,
+        requests: data.requests == null
+            ? null
+            : data.requestsFor(summary.resident.id),
+        requestsError: data.requestsError,
+        onRefresh: dashboard.load,
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE0ECE5),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${user.roleLabel} 홈',
-                      key: const Key('role-home'),
-                      style: const TextStyle(
-                        color: teal,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
+    ],
+  );
+
+  Widget _guardian(DashboardData data) {
+    if (data.residents.isEmpty) {
+      return const EmptyPanel(
+        icon: Icons.person_outline,
+        title: '연결된 어르신이 없습니다',
+        message: '담당자에게 계정의 어르신 연결을 확인해 주세요.',
+      );
+    }
+    final selected = data.residents.firstWhere(
+      (r) => r.resident.id == dashboard.selectedId,
+      orElse: () => data.residents.first,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '소중한 분의 일상, 함께 살펴요.',
+          style: TextStyle(color: Color(0xFF637975), height: 1.6),
+        ),
+        const SizedBox(height: 22),
+        if (data.residents.length > 1) ...[
+          DropdownButtonFormField<int>(
+            key: ValueKey('resident-picker-${selected.resident.id}'),
+            initialValue: selected.resident.id,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: '어르신 선택'),
+            items: data.residents
+                .map(
+                  (s) => DropdownMenuItem(
+                    value: s.resident.id,
+                    child: Text('${s.resident.name}님'),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    '${user.name}님,\n반갑습니다.',
-                    style: const TextStyle(
-                      fontSize: 30,
-                      height: 1.4,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    guardian ? '소중한 분의 일상, 함께 살펴요.' : '오늘의 돌봄을 함께 이어가요.',
-                    style: const TextStyle(
-                      color: Color(0xFF637975),
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: ink,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.spa_outlined,
-                          color: Color(0xFFB8DCCC),
-                          size: 32,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          guardian
-                              ? '작은 변화에도\n마음을 기울일 수 있도록'
-                              : '필요한 순간에\n돌봄이 닿을 수 있도록',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          '${user.roleLabel} 계정으로 연결되었습니다.',
-                          style: const TextStyle(
-                            color: Color(0xFFC7D9D5),
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (auth.error != null) ...[
-                    const SizedBox(height: 18),
-                    ErrorNotice(auth.error!),
-                  ],
-                  const SizedBox(height: 30),
-                  const Text(
-                    '함께할 돌봄 서비스',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 14),
-                  for (final feature in features)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFE4E9E3)),
-                        ),
-                        child: Row(
+                )
+                .toList(),
+            onChanged: (id) {
+              if (id != null) dashboard.select(id);
+            },
+          ),
+          const SizedBox(height: 24),
+        ],
+        if ((data.requests ?? []).any((r) => r.residentId == null)) ...[
+          RequestSection(
+            requests: data.requests!
+                .where((r) => r.residentId == null)
+                .toList(),
+            title: '공통 확인 요청',
+          ),
+          const SizedBox(height: 20),
+        ],
+        _person(selected, data),
+      ],
+    );
+  }
+
+  Widget _staff(DashboardData data) {
+    final selected = data.residents
+        .where((s) => s.resident.id == staffSelectedId)
+        .firstOrNull;
+    if (selected != null) return _person(selected, data);
+    final visible = data.prioritized
+        .where(
+          (s) =>
+              s.resident.name.toLowerCase().contains(
+                query.trim().toLowerCase(),
+              ) &&
+              (!onlyRequests ||
+                  data.requests == null ||
+                  data.requestsFor(s.resident.id).isNotEmpty),
+        )
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${widget.auth.user!.name}님의 담당 현황',
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: CountTile(
+                label: '담당 어르신',
+                value: '${data.residents.length}명',
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: CountTile(
+                label: '대기 요청',
+                value: data.requests == null
+                    ? '미확인'
+                    : '${data.requests!.length}건',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        if (data.requestsError != null) ...[
+          ErrorNotice('확인 요청 정보를 불러오지 못했습니다. ${data.requestsError}'),
+          const SizedBox(height: 16),
+        ],
+        if ((data.requests ?? []).any((r) => r.residentId == null)) ...[
+          RequestSection(
+            requests: data.requests!
+                .where((r) => r.residentId == null)
+                .toList(),
+            title: '공통 확인 요청',
+          ),
+          const SizedBox(height: 20),
+        ],
+        TextField(
+          key: const Key('resident-search'),
+          onChanged: (value) => setState(() => query = value),
+          decoration: const InputDecoration(
+            hintText: '어르신 이름으로 검색',
+            prefixIcon: Icon(Icons.search),
+            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          children: [
+            ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              label: const Text('전체'),
+              selected: !onlyRequests || data.requests == null,
+              onSelected: (_) => setState(() => onlyRequests = false),
+            ),
+            ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              key: const Key('requests-filter'),
+              label: const Text('확인 요청 있는 분'),
+              selected: onlyRequests && data.requests != null,
+              onSelected: data.requests == null
+                  ? null
+                  : (_) => setState(() => onlyRequests = true),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          '담당 어르신',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          '요청의 우선순위 순으로 표시합니다.',
+          style: TextStyle(color: Color(0xFF637975), fontSize: 12),
+        ),
+        const SizedBox(height: 14),
+        if (visible.isEmpty)
+          EmptyPanel(
+            icon: Icons.people_outline,
+            title: data.residents.isEmpty ? '담당 어르신이 없습니다' : '조건에 맞는 어르신이 없습니다',
+            message: data.residents.isEmpty
+                ? '담당자에게 계정 연결을 확인해 주세요.'
+                : '검색어나 필터를 바꿔 다시 확인해 주세요.',
+          ),
+        for (final summary in visible)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: ResidentTile(
+              key: ValueKey('resident-${summary.resident.id}'),
+              summary: summary,
+              requests: data.requests == null
+                  ? null
+                  : data.requestsFor(summary.resident.id),
+              onTap: () {
+                FocusScope.of(context).unfocus();
+                setState(() => staffSelectedId = summary.resident.id);
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = widget.auth.user;
+    if (user == null) return const SizedBox.shrink();
+    final guardian = user.role == UserRole.guardian;
+    return AnimatedBuilder(
+      animation: dashboard,
+      builder: (context, _) {
+        final data = dashboard.data;
+        final inDetail =
+            !guardian &&
+            data != null &&
+            data.residents.any((s) => s.resident.id == staffSelectedId);
+        return PopScope(
+          canPop: !inDetail,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && inDetail) setState(() => staffSelectedId = null);
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              backgroundColor: canvas,
+              leading: inDetail
+                  ? IconButton(
+                      key: const Key('back-to-list'),
+                      tooltip: '전체 목록으로',
+                      onPressed: () => setState(() => staffSelectedId = null),
+                      icon: const Icon(Icons.arrow_back),
+                    )
+                  : null,
+              title: const Text(
+                'temi care',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.7,
+                ),
+              ),
+              actions: [
+                IconButton(
+                  key: const Key('refresh'),
+                  tooltip: '새로고침',
+                  onPressed: dashboard.loading ? null : dashboard.load,
+                  icon: const Icon(Icons.refresh),
+                ),
+                TextButton(
+                  key: const Key('logout'),
+                  onPressed: widget.auth.busy ? null : widget.auth.logout,
+                  child: const Text('로그아웃'),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+            body: SafeArea(
+              child: RefreshIndicator(
+                onRefresh: dashboard.load,
+                child: ListView(
+                  key: const Key('home-scroll'),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.all(guardian ? 24 : 16),
+                  children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(feature.$1, color: teal, size: 26),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    feature.$2,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    feature.$3,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF637975),
-                                      height: 1.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    '준비 중',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFF637975),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            SizedBox(height: guardian ? 10 : 2),
+                            CareBadge(
+                              '${user.roleLabel} 홈',
+                              labelKey: const Key('role-home'),
                             ),
+                            const SizedBox(height: 16),
+                            if (guardian && !inDetail) ...[
+                              Text(
+                                '${user.name}님, 반갑습니다.',
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.4,
+                                  letterSpacing: -.8,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            if (dashboard.loading) ...[
+                              const LinearProgressIndicator(),
+                              const SizedBox(height: 18),
+                              if (data == null)
+                                const Text('어르신 정보를 불러오고 있습니다.'),
+                            ],
+                            if (widget.auth.error != null) ...[
+                              ErrorNotice(widget.auth.error!),
+                              const SizedBox(height: 16),
+                            ],
+                            if (dashboard.error != null) ...[
+                              ErrorNotice(
+                                data == null
+                                    ? dashboard.error!
+                                    : '새로고침하지 못해 이전 정보를 표시합니다. ${dashboard.error}',
+                              ),
+                              TextButton(
+                                onPressed: dashboard.load,
+                                child: const Text('다시 불러오기'),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                            if (data != null) ...[
+                              guardian ? _guardian(data) : _staff(data),
+                              const SizedBox(height: 22),
+                              Text(
+                                '마지막 조회 ${displayTime(data.loadedAt)}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF637975),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 24),
                           ],
                         ),
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '연결 계정 · ${user.username}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF637975),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

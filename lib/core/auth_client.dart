@@ -64,6 +64,9 @@ class AuthClient {
       ),
       login: true,
     );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('로그인 응답을 확인하지 못했습니다. 다시 시도해 주세요.');
+    }
     final token = data['access_token'];
     if (token is! String || token.isEmpty) {
       throw const ApiException('로그인 응답을 확인하지 못했습니다. 다시 시도해 주세요.');
@@ -81,6 +84,9 @@ class AuthClient {
         },
       ),
     );
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('계정 정보를 확인하지 못했습니다. 다시 시도해 주세요.');
+    }
     try {
       return AppUser.fromJson(data);
     } on TypeError {
@@ -88,17 +94,46 @@ class AuthClient {
     }
   }
 
-  Future<Map<String, dynamic>> _request(
+  Future<List<dynamic>> getList(String path, String token) async {
+    final data = await _get(path, token);
+    if (data is! List<dynamic>) {
+      throw const ApiException('목록 정보를 읽지 못했습니다. 다시 시도해 주세요.');
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> getObject(String path, String token) async {
+    final data = await _get(path, token);
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('상세 정보를 읽지 못했습니다. 다시 시도해 주세요.');
+    }
+    return data;
+  }
+
+  Future<Object?> _get(String path, String token) => _request(
+    () => _client.get(
+      Uri.parse('$_baseUrl/$path'),
+      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+    ),
+  );
+
+  Future<Object?> _request(
     Future<http.Response> Function() send, {
     bool login = false,
   }) async {
     try {
       final response = await send().timeout(_timeout);
-      if (response.statusCode == 401 || response.statusCode == 403) {
+      if (response.statusCode == 401 || (login && response.statusCode == 403)) {
         throw ApiException(
           login ? '아이디 또는 비밀번호를 확인해 주세요.' : '로그인이 만료되었습니다. 다시 로그인해 주세요.',
           unauthorized: true,
         );
+      }
+      if (response.statusCode == 403) {
+        throw const ApiException('이 정보에 접근할 권한이 없습니다.');
+      }
+      if (response.statusCode == 404) {
+        throw const ApiException('요청한 정보를 찾을 수 없습니다. 새로고침해 주세요.');
       }
       if (response.statusCode == 429) {
         throw const ApiException('요청이 많습니다. 잠시 후 다시 시도해 주세요.');
@@ -106,11 +141,7 @@ class AuthClient {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw const ApiException('서버 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       }
-      final body = jsonDecode(utf8.decode(response.bodyBytes));
-      if (body is! Map<String, dynamic>) {
-        throw const FormatException('Expected JSON object');
-      }
-      return body;
+      return jsonDecode(utf8.decode(response.bodyBytes));
     } on TimeoutException {
       throw const ApiException('서버 응답이 늦어지고 있습니다. 다시 시도해 주세요.');
     } on http.ClientException {

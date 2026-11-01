@@ -83,7 +83,7 @@ class _TemiAppState extends State<TemiApp> {
           );
         }
         if (auth.user == null) return LoginScreen(auth: auth);
-        return HomeScreen(auth: auth);
+        return HomeScreen(key: ValueKey(auth.user!.id), auth: auth);
       },
     ),
   );
