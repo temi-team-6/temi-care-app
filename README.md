@@ -83,6 +83,8 @@ flutter test integration_test/write_flow_test.dart -d emulator-5554 --dart-defin
 
 ## 파일 찾기
 
+요양사 홈의 ‘어르신 추가’에서 등록 입력 화면을 열 수 있습니다. 이름은 필수, 출생연도와 보호자 아이디는 선택입니다. 현재 서버에 등록·배정·보호자 연결 API가 없어 입력 내용 확인만 가능하며 저장되지 않습니다. 화면을 나가면 입력이 지워집니다. 서버 협의 사항은 [어르신 등록 API 협의안](docs/어르신_등록_API_협의.md)에 정리했습니다.
+
 - `lib/core/auth_client.dart`: 서버 통신과 응답 처리
 - `lib/core/auth_controller.dart`: 로그인 상태와 보안 저장소
 - `lib/screens/login_screen.dart`: 로그인 화면
@@ -91,6 +93,7 @@ flutter test integration_test/write_flow_test.dart -d emulator-5554 --dart-defin
 - `lib/core/care_repository.dart`: 어르신·검사·요청 데이터 조회와 동시 요청 제한
 - `lib/core/dashboard_controller.dart`: 화면 데이터·선택·새로고침 상태
 - `lib/screens/write_widgets.dart`: 선택형·직접 입력 답변, 완료 기록, 현장 메모 작성
+- `lib/screens/resident_registration.dart`: 요양사 전용 어르신 등록 입력·검토 화면 (서버 저장 연결 전)
 - `test/auth_test.dart`: 오류·권한·화면 자동 검사
 - `test/dashboard_test.dart`, `test/care_repository_test.dart`: 역할별 조회·필터·정렬·부분 실패·만료 검사
 - `test/write_repository_test.dart`, `test/write_widgets_test.dart`: 저장·재조회·권한·중복·응답 손실 검사

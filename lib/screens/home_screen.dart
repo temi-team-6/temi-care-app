@@ -10,6 +10,7 @@ import '../core/care_repository.dart';
 import '../core/dashboard_controller.dart';
 import 'care_widgets.dart';
 import 'write_widgets.dart';
+import 'resident_registration.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.auth});
@@ -23,6 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String query = '';
   bool onlyRequests = false;
   int? staffSelectedId;
+  bool addingResident = false;
   Future<void> _refresh() async {
     if (!widget.auth.saving) await dashboard.load();
   }
@@ -214,9 +216,23 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         const SizedBox(height: 18),
-        const Text(
-          '담당 어르신',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                '담당 어르신',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('add-resident'),
+              onPressed: widget.auth.saving
+                  ? null
+                  : () => setState(() => addingResident = true),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('어르신 추가'),
+            ),
+          ],
         ),
         const SizedBox(height: 6),
         const Text(
@@ -264,23 +280,30 @@ class _HomeScreenState extends State<HomeScreen> {
             !guardian &&
             data != null &&
             data.residents.any((s) => s.resident.id == staffSelectedId);
+        final registering = !guardian && addingResident;
+        final hasBack = inDetail || registering;
+        void back() => setState(() {
+          if (registering) {
+            addingResident = false;
+          } else {
+            staffSelectedId = null;
+          }
+        });
         return PopScope(
-          canPop: !inDetail && !widget.auth.saving,
+          canPop: !hasBack && !widget.auth.saving,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && inDetail && !widget.auth.saving) {
-              setState(() => staffSelectedId = null);
+            if (!didPop && hasBack && !widget.auth.saving) {
+              back();
             }
           },
           child: Scaffold(
             appBar: AppBar(
               backgroundColor: canvas,
-              leading: inDetail
+              leading: hasBack
                   ? IconButton(
                       key: const Key('back-to-list'),
                       tooltip: '전체 목록으로',
-                      onPressed: widget.auth.saving
-                          ? null
-                          : () => setState(() => staffSelectedId = null),
+                      onPressed: widget.auth.saving ? null : back,
                       icon: const Icon(Icons.arrow_back),
                     )
                   : null,
@@ -295,7 +318,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(
                   key: const Key('refresh'),
                   tooltip: '새로고침',
-                  onPressed: dashboard.loading || widget.auth.saving
+                  onPressed:
+                      dashboard.loading || widget.auth.saving || registering
                       ? null
                       : _refresh,
                   icon: const Icon(Icons.refresh),
@@ -312,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             body: SafeArea(
               child: RefreshIndicator(
-                onRefresh: _refresh,
+                onRefresh: registering ? () async {} : _refresh,
                 child: ListView(
                   key: const Key('home-scroll'),
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -342,7 +366,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 10),
                             ],
-                            if (dashboard.loading) ...[
+                            if (registering)
+                              ResidentRegistration(staffName: user.name),
+                            if (!registering && dashboard.loading) ...[
                               const LinearProgressIndicator(),
                               const SizedBox(height: 18),
                               if (data == null)
@@ -352,7 +378,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ErrorNotice(widget.auth.error!),
                               const SizedBox(height: 16),
                             ],
-                            if (dashboard.error != null) ...[
+                            if (!registering && dashboard.error != null) ...[
                               ErrorNotice(
                                 data == null
                                     ? dashboard.error!
@@ -364,7 +390,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 16),
                             ],
-                            if (data != null) ...[
+                            if (!registering && data != null) ...[
                               guardian ? _guardian(data) : _staff(data),
                               const SizedBox(height: 16),
                               CompletedRequests(
