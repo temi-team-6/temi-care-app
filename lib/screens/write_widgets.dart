@@ -31,8 +31,20 @@ class _RequestAnswerCardState extends State<RequestAnswerCard> {
   CareRequest? _saved;
   bool get _busy => _sending || _checking || widget.repository.auth.saving;
   bool get _guardian => widget.request.role == 'guardian';
+  void _trackDraft() => widget.repository.auth.holdUpdates(
+    this,
+    _saved == null &&
+        (_text.text.isNotEmpty || _option != null || _uncertain || _closed),
+  );
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_trackDraft);
+  }
+
   @override
   void dispose() {
+    widget.repository.auth.holdUpdates(this, false);
     _text.dispose();
     super.dispose();
   }
@@ -133,91 +145,94 @@ class _RequestAnswerCardState extends State<RequestAnswerCard> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.repository.auth,
-    builder: (context, _) => Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_saved != null) ...[
-            const Text(
-              '처리 완료',
-              style: TextStyle(color: teal, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _saved!.answer ?? '저장된 답변 정보가 없습니다.',
-              style: const TextStyle(height: 1.6),
-            ),
-          ] else ...[
-            if (widget.request.options.isNotEmpty)
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: widget.request.options.indexed
-                    .map(
-                      (entry) => ChoiceChip(
-                        key: ValueKey(
-                          'answer-option-${widget.request.id}-${entry.$1}',
+    builder: (context, _) {
+      _trackDraft();
+      return Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_saved != null) ...[
+              const Text(
+                '처리 완료',
+                style: TextStyle(color: teal, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _saved!.answer ?? '저장된 답변 정보가 없습니다.',
+                style: const TextStyle(height: 1.6),
+              ),
+            ] else ...[
+              if (widget.request.options.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: widget.request.options.indexed
+                      .map(
+                        (entry) => ChoiceChip(
+                          key: ValueKey(
+                            'answer-option-${widget.request.id}-${entry.$1}',
+                          ),
+                          label: Text(entry.$2),
+                          selected: _option == entry.$2,
+                          onSelected: _busy || _uncertain || _closed
+                              ? null
+                              : (_) => setState(() {
+                                  _option = entry.$2;
+                                  _error = null;
+                                }),
                         ),
-                        label: Text(entry.$2),
-                        selected: _option == entry.$2,
-                        onSelected: _busy || _uncertain || _closed
-                            ? null
-                            : (_) => setState(() {
-                                _option = entry.$2;
-                                _error = null;
-                              }),
-                      ),
-                    )
-                    .toList(),
-              )
-            else
-              TextFormField(
-                key: ValueKey('answer-input-${widget.request.id}'),
-                controller: _text,
-                readOnly: _busy || _uncertain || _closed,
-                minLines: 2,
-                maxLines: 5,
-                maxLength: 2000,
-                decoration: InputDecoration(
-                  labelText: _guardian ? '답변' : '확인 결과',
-                  hintText: _guardian
-                      ? '질문에 대한 답변을 입력하세요'
-                      : '현장에서 확인한 내용을 입력하세요',
+                      )
+                      .toList(),
+                )
+              else
+                TextFormField(
+                  key: ValueKey('answer-input-${widget.request.id}'),
+                  controller: _text,
+                  readOnly: _busy || _uncertain || _closed,
+                  minLines: 2,
+                  maxLines: 5,
+                  maxLength: 2000,
+                  decoration: InputDecoration(
+                    labelText: _guardian ? '답변' : '확인 결과',
+                    hintText: _guardian
+                        ? '질문에 대한 답변을 입력하세요'
+                        : '현장에서 확인한 내용을 입력하세요',
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? '내용을 입력해 주세요.'
+                      : null,
                 ),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? '내용을 입력해 주세요.'
-                    : null,
-              ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: ErrorNotice(_error!),
-              ),
-            const SizedBox(height: 12),
-            if (_uncertain || _closed)
-              OutlinedButton.icon(
-                key: ValueKey('check-answer-${widget.request.id}'),
-                onPressed: _busy ? null : _check,
-                icon: const Icon(Icons.sync),
-                label: const Text('요청 상태 확인'),
-              )
-            else
-              FilledButton(
-                key: ValueKey('submit-answer-${widget.request.id}'),
-                onPressed: _busy ? null : _submit,
-                child: Text(
-                  _sending
-                      ? '저장 중…'
-                      : _guardian
-                      ? '답변 보내기'
-                      : '확인 결과 저장',
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: ErrorNotice(_error!),
                 ),
-              ),
+              const SizedBox(height: 12),
+              if (_uncertain || _closed)
+                OutlinedButton.icon(
+                  key: ValueKey('check-answer-${widget.request.id}'),
+                  onPressed: _busy ? null : _check,
+                  icon: const Icon(Icons.sync),
+                  label: const Text('요청 상태 확인'),
+                )
+              else
+                FilledButton(
+                  key: ValueKey('submit-answer-${widget.request.id}'),
+                  onPressed: _busy ? null : _submit,
+                  child: Text(
+                    _sending
+                        ? '저장 중…'
+                        : _guardian
+                        ? '답변 보내기'
+                        : '확인 결과 저장',
+                  ),
+                ),
+            ],
           ],
-        ],
-      ),
-    ),
+        ),
+      );
+    },
   );
 }
 
@@ -228,16 +243,24 @@ class CompletedRequests extends StatefulWidget {
     this.residentId,
     this.globalOnly = false,
     this.title = '처리 완료 기록 보기',
+    this.revision,
   });
   final CareRepository repository;
   final int? residentId;
   final bool globalOnly;
   final String title;
+  final Object? revision;
   @override
   State<CompletedRequests> createState() => _CompletedRequestsState();
 }
 
 class _CompletedRequestsState extends State<CompletedRequests> {
+  @override
+  void didUpdateWidget(covariant CompletedRequests oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_expanded && oldWidget.revision != widget.revision) _load();
+  }
+
   bool _expanded = false;
   bool _loading = false;
   List<CareRequest>? _items;
@@ -367,6 +390,7 @@ class _NoteComposerState extends State<NoteComposer> {
   bool _saved = false;
   @override
   void dispose() {
+    widget.repository.auth.holdUpdates(this, false);
     _text.dispose();
     super.dispose();
   }
@@ -442,6 +466,7 @@ class _NoteComposerState extends State<NoteComposer> {
     return AnimatedBuilder(
       animation: widget.repository.auth,
       builder: (context, _) {
+        widget.repository.auth.holdUpdates(this, _expanded);
         final busy = _sending || _checking || widget.repository.auth.saving;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

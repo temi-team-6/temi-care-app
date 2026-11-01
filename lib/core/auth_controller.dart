@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'auth_client.dart';
+import 'live_updates.dart';
 
 abstract interface class SessionStore {
   Future<String?> read();
@@ -32,6 +33,18 @@ class AuthController extends ChangeNotifier {
   bool _disposed = false;
   String? _token;
   int _generation = 0;
+  final Set<Object> _editors = {};
+  bool get hasPendingInput => _editors.isNotEmpty;
+  void holdUpdates(Object owner, bool hold) {
+    if (hold) {
+      _editors.add(owner);
+    } else {
+      _editors.remove(owner);
+    }
+  }
+
+  Future<LiveSocket> openLive() =>
+      _authorized((token) => IoLiveSocket.connect(client.liveUri(token)));
   void _update() {
     if (!_disposed) notifyListeners();
   }

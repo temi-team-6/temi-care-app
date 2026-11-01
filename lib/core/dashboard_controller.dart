@@ -16,14 +16,14 @@ class DashboardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> load() async {
+  Future<void> load({bool Function()? canApply}) async {
     if (loading) return;
     loading = true;
     error = null;
     notifyListeners();
     try {
       final updated = await repository.dashboard();
-      if (_disposed) return;
+      if (_disposed || (canApply != null && !canApply())) return;
       data = updated;
       if (!updated.residents.any((r) => r.resident.id == selectedId)) {
         selectedId = updated.residents.isEmpty

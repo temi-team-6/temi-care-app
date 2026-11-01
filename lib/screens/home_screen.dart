@@ -8,23 +8,37 @@ import '../core/auth_controller.dart';
 import '../core/care_models.dart';
 import '../core/care_repository.dart';
 import '../core/dashboard_controller.dart';
+import '../core/live_updates.dart';
 import 'care_widgets.dart';
 import 'write_widgets.dart';
 import 'resident_registration.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.auth});
+  const HomeScreen({
+    super.key,
+    required this.auth,
+    this.enableLiveUpdates = false,
+    this.liveConnector,
+  });
   final AuthController auth;
+  final bool enableLiveUpdates;
+  final Future<LiveSocket> Function()? liveConnector;
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final DashboardController dashboard;
+  LiveUpdates? live;
   String query = '';
   bool onlyRequests = false;
   int? staffSelectedId;
   bool addingResident = false;
+  bool get _allowLiveRefresh =>
+      !widget.auth.saving &&
+      !widget.auth.hasPendingInput &&
+      !addingResident &&
+      widget.auth.user != null;
   Future<void> _refresh() async {
     if (!widget.auth.saving) await dashboard.load();
   }
@@ -34,10 +48,43 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     dashboard = DashboardController(CareRepository(widget.auth));
     unawaited(dashboard.load());
+    if (widget.enableLiveUpdates) {
+      WidgetsBinding.instance.addObserver(this);
+      live = LiveUpdates(
+        connect: widget.liveConnector ?? widget.auth.openLive,
+        refresh: () async {
+          await dashboard.load(canApply: () => _allowLiveRefresh);
+          // An editor may have opened while REST was still in flight.
+          if (!_allowLiveRefresh) live?.invalidate();
+        },
+        canRefresh: () => !dashboard.loading && _allowLiveRefresh,
+      )..addListener(_liveChanged);
+      if (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        live!.start();
+      }
+    }
+  }
+
+  void _liveChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      live?.start();
+    } else {
+      live?.pause();
+    }
+    _liveChanged();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    live?.removeListener(_liveChanged);
+    live?.dispose();
     dashboard.dispose();
     super.dispose();
   }
@@ -396,6 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               CompletedRequests(
                                 repository: dashboard.repository,
                                 title: '전체 처리 기록 보기',
+                                revision: data.loadedAt,
                               ),
                               const SizedBox(height: 22),
                               Text(
@@ -405,6 +453,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                   color: Color(0xFF637975),
                                 ),
                               ),
+                              if (live != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  widget.auth.hasPendingInput && live!.pending
+                                      ? '작성 중인 내용을 유지하고 있습니다. 작성을 마치면 자동 갱신합니다.'
+                                      : live!.online
+                                      ? '요청 실시간 수신 · 기록은 30초마다 갱신'
+                                      : '실시간 연결 재시도 중 · 기록은 30초마다 확인',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF637975),
+                                  ),
+                                ),
+                              ],
                             ],
                             const SizedBox(height: 24),
                           ],

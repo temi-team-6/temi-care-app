@@ -81,6 +81,18 @@ flutter test integration_test/write_flow_test.dart -d emulator-5554 --dart-defin
 
 서버가 저장 중복 방지 키를 제공하지 않으므로, 앱은 저장 요청을 자동 재시도하지 않습니다. 이미 처리된 요청은 409 응답 후 상태를 재조회하며, 메모 응답을 받지 못한 경우 입력을 유지하고 관찰 기록 확인을 안내합니다.
 
+## 자동 갱신 (0.1.2)
+
+로그인한 실제 앱은 `/ws/app?token=<JWT>`에 연결합니다. `hello` 후 25초마다 `ping`을 보내고 `pong`을 확인합니다. `request.created`·`request.updated`는 화면 데이터를 REST로 다시 조회하는 신호로만 사용합니다. 이벤트에 포함된 사람·답변 데이터는 직접 표시하지 않으므로 화면의 조회 권한은 기존 서버 API가 결정합니다.
+
+현재 서버는 메모 저장·검사 완료 이벤트를 앱에 보내지 않습니다. 따라서 앱이 보이는 동안 30초마다 REST 기록을 확인합니다. 연결이 끊기면 2초 간격으로 다시 연결하며, 재연결과 앱 복귀 시 누락 기록을 다시 조회합니다. 앱을 벗어나거나 로그아웃하면 연결·타이머를 정리합니다. FCM이나 백그라운드 푸시가 아닙니다.
+
+답변 작성·선택, 열린 메모 작성 화면, 저장 중, 어르신 등록 입력 중에는 자동 갱신을 미룹니다. 조회 도중 입력을 시작한 경우에도 새 데이터를 적용하지 않고 나중에 다시 확인합니다. 사용자가 누르는 수동 새로고침은 기존 동작을 유지합니다.
+
+실제 서버 연결 검사는 `flutter test test/live_server_connection_test.dart --dart-define=TEST_PASSWORD=<테스트_비밀번호>`로 실행합니다. 두 역할의 인증 연결과 hello/pong만 확인하고 기록을 만들거나 검사 시작을 요청하지 않습니다. 일반 테스트에서는 이 검사를 건너뜁니다.
+
+서버 기능 요청: [어르신 등록·연결 이슈 #1](https://github.com/temi-team-6/temi-app-server/issues/1). 남은 앱 범위와 팀 검증 항목은 [앱 범위 및 인수 기준](docs/앱_범위_및_인수기준.md)을 참고하세요.
+
 ## 파일 찾기
 
 요양사 홈의 ‘어르신 추가’에서 등록 입력 화면을 열 수 있습니다. 이름은 필수, 출생연도와 보호자 아이디는 선택입니다. 현재 서버에 등록·배정·보호자 연결 API가 없어 입력 내용 확인만 가능하며 저장되지 않습니다. 화면을 나가면 입력이 지워집니다. 서버 협의 사항은 [어르신 등록 API 협의안](docs/어르신_등록_API_협의.md)에 정리했습니다.
@@ -92,6 +104,7 @@ flutter test integration_test/write_flow_test.dart -d emulator-5554 --dart-defin
 - `lib/screens/care_widgets.dart`: 어르신 상세·검사 이력·요청·관찰 기록
 - `lib/core/care_repository.dart`: 어르신·검사·요청 데이터 조회와 동시 요청 제한
 - `lib/core/dashboard_controller.dart`: 화면 데이터·선택·새로고침 상태
+- `lib/core/live_updates.dart`: 실시간 연결·heartbeat·재연결·주기 조회·갱신 보류
 - `lib/screens/write_widgets.dart`: 선택형·직접 입력 답변, 완료 기록, 현장 메모 작성
 - `lib/screens/resident_registration.dart`: 요양사 전용 어르신 등록 입력·검토 화면 (서버 저장 연결 전)
 - `test/auth_test.dart`: 오류·권한·화면 자동 검사

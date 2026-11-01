@@ -59,6 +59,15 @@ class AuthClient {
   final String _baseUrl;
   static const _timeout = Duration(seconds: 15);
 
+  Uri liveUri(String token) {
+    final base = Uri.parse(_baseUrl);
+    return base.replace(
+      scheme: base.scheme == 'https' ? 'wss' : 'ws',
+      path: '/ws/app',
+      queryParameters: {'token': token},
+    );
+  }
+
   Future<String> login(String username, String password) async {
     final data = await _request(
       () => _client.post(
