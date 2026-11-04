@@ -74,6 +74,8 @@ flutter analyze
 flutter test test
 ```
 
+PR과 `main` push마다 GitHub Actions(`.github/workflows/app.yml`)가 Flutter 3.47.9로 같은 두 검사를 실행합니다.
+
 가상 휴대폰을 실행한 뒤 실제 서버 검사를 진행합니다. 테스트 비밀번호는 실행 시 전달하며 소스에는 넣지 않습니다.
 
 ```powershell
