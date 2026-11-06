@@ -51,7 +51,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    dashboard = DashboardController(CareRepository(widget.auth));
+    dashboard = DashboardController(CareRepository(widget.auth))
+      ..addListener(_announceArrivals);
     unawaited(dashboard.load());
     if (widget.enableLiveUpdates) {
       WidgetsBinding.instance.addObserver(this);
@@ -69,6 +70,64 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         live!.start();
       }
     }
+  }
+
+  /// Proactive alert: when the agent creates a new request while the app is
+  /// open, show a banner instead of silently refreshing the list.
+  void _announceArrivals() {
+    if (!mounted || dashboard.arrivals.isEmpty) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final items = dashboard.takeArrivals();
+    final first = items.first;
+    final urgent = first.urgent;
+    final guardian = widget.auth.user?.role == UserRole.guardian;
+    final noun = guardian ? '질문' : '확인 요청';
+    final message = urgent
+        ? '즉시 확인이 필요한 요청이 도착했어요'
+        : items.length == 1
+        ? '새 $noun이 도착했어요'
+        : '새 $noun ${items.length}건이 도착했어요';
+    final residentId = first.residentId;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('arrival-banner'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: urgent ? const Color(0xFF963D26) : teal,
+          duration: Duration(seconds: urgent ? 10 : 5),
+          content: Row(
+            children: [
+              Icon(
+                urgent ? Icons.priority_high : Icons.notifications_active,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(message)),
+            ],
+          ),
+          action: residentId == null
+              ? null
+              : SnackBarAction(
+                  key: const Key('arrival-open'),
+                  label: '보기',
+                  textColor: Colors.white,
+                  onPressed: () {
+                    if (!mounted) return;
+                    setState(() {
+                      reportResidentId = null;
+                      chatResidentId = null;
+                      if (guardian) {
+                        dashboard.select(residentId);
+                      } else {
+                        staffSelectedId = residentId;
+                      }
+                    });
+                  },
+                ),
+        ),
+      );
   }
 
   void _liveChanged() {
@@ -90,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     live?.removeListener(_liveChanged);
     live?.dispose();
+    dashboard.removeListener(_announceArrivals);
     dashboard.dispose();
     super.dispose();
   }
