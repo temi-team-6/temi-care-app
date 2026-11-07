@@ -53,3 +53,26 @@ class ChatReply {
   final bool mock;
   final DateTime generatedAt;
 }
+
+/// One stored chatbot message for the signed-in account (oldest first).
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.fromUser,
+    required this.text,
+    required this.mock,
+    required this.createdAt,
+  });
+  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
+    id: json['id'] as int,
+    fromUser: json['role'] == 'user',
+    text: json['text'] as String,
+    mock: json['mock'] as bool? ?? false,
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+  final int id;
+  final bool fromUser;
+  final String text;
+  final bool mock;
+  final DateTime createdAt;
+}

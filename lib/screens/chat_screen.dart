@@ -28,6 +28,32 @@ class _ChatScreenState extends State<ChatScreen> {
   bool sending = false;
   bool uncertain = false;
   String? error;
+
+  /// Previous conversation from the server. Null while loading.
+  List<ChatMessage>? history;
+  bool historyFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final items = await widget.repository.chatHistory(widget.resident.id);
+      if (mounted) setState(() => history = items);
+    } catch (_) {
+      // Older servers have no history API; the chat itself still works.
+      if (mounted) {
+        setState(() {
+          history = const [];
+          historyFailed = true;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
     input.dispose();
@@ -73,6 +99,30 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Widget _question(String text) => SurfaceCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('내 질문', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Text(text),
+      ],
+    ),
+  );
+
+  Widget _answer(String text, bool mock, DateTime at) => SurfaceCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CareBadge(mock ? '시연용 고정 응답' : 'AI 답변'),
+        const SizedBox(height: 12),
+        SelectableText(text, style: const TextStyle(height: 1.7)),
+        const SizedBox(height: 10),
+        Text(displayTime(at), style: const TextStyle(fontSize: 11)),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,42 +134,39 @@ class _ChatScreenState extends State<ChatScreen> {
       const SizedBox(height: 16),
       const SurfaceCard(
         child: Text(
-          '현재는 정해진 안내를 돌려주는 시연용 챗봇입니다. 진단하지 않습니다.\n'
-          '질문은 어르신의 관찰 기록에 저장됩니다. 이 화면의 대화는 나가면 지워지며 이전 답변은 다시 불러올 수 없습니다.',
+          'AI(Claude)가 어르신의 검사 기록을 참고해 답합니다. AI 연결이 안 되면 정해진 안내로 답합니다. 진단하지 않습니다.\n'
+          '질문은 어르신의 관찰 기록에 남고, 대화는 내 계정에만 보입니다.',
           style: TextStyle(height: 1.6),
         ),
       ),
       const SizedBox(height: 20),
+      if (history == null)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 20),
+          child: Text(
+            '이전 대화를 불러오는 중…',
+            style: TextStyle(color: Color(0xFF637975)),
+          ),
+        )
+      else if (historyFailed)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 20),
+          child: Text(
+            '이전 대화를 불러오지 못했습니다. 새 질문은 보낼 수 있습니다.',
+            style: TextStyle(color: Color(0xFF637975), fontSize: 12),
+          ),
+        )
+      else
+        for (final m in history!) ...[
+          m.fromUser
+              ? _question(m.text)
+              : _answer(m.text, m.mock, m.createdAt),
+          SizedBox(height: m.fromUser ? 10 : 20),
+        ],
       for (final turn in turns) ...[
-        SurfaceCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('내 질문', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(turn.question),
-            ],
-          ),
-        ),
+        _question(turn.question),
         const SizedBox(height: 10),
-        SurfaceCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CareBadge(turn.reply.mock ? '시연용 고정 응답' : '서버 응답'),
-              const SizedBox(height: 12),
-              SelectableText(
-                turn.reply.text,
-                style: const TextStyle(height: 1.7),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                displayTime(turn.reply.generatedAt),
-                style: const TextStyle(fontSize: 11),
-              ),
-            ],
-          ),
-        ),
+        _answer(turn.reply.text, turn.reply.mock, turn.reply.generatedAt),
         const SizedBox(height: 20),
       ],
       Form(

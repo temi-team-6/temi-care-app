@@ -124,6 +124,8 @@ class LiveUpdates extends ChangeNotifier {
           _awaitingPong = false;
         case 'request.created':
         case 'request.updated':
+        case 'observation.created':
+        case 'session.ended':
           invalidate();
       }
     } on FormatException {

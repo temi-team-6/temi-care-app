@@ -50,6 +50,13 @@ class CareRepository {
     }
   }
 
+  /// Previous chatbot conversation of this account about the resident.
+  Future<List<ChatMessage>> chatHistory(int residentId) async {
+    final items = await _list('residents/$residentId/chat', ChatMessage.fromJson);
+    items.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return items;
+  }
+
   Future<List<Resident>> residents() => _list('residents', Resident.fromJson);
   Future<List<SessionRecord>> sessions(int id) async {
     final items = await _list('residents/$id/trend', SessionRecord.fromJson);

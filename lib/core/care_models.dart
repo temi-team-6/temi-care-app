@@ -24,6 +24,7 @@ class CareRequest {
     this.status = 'pending',
     this.answer,
     this.answeredAt,
+    this.explanation,
   });
   factory CareRequest.fromJson(Map<String, dynamic> json) => CareRequest(
     id: json['id'] as int,
@@ -39,6 +40,7 @@ class CareRequest {
     answeredAt: json['answered_at'] == null
         ? null
         : DateTime.parse(json['answered_at'] as String),
+    explanation: json['explanation'] as String?,
   );
   final int id;
   final int? residentId;
@@ -51,6 +53,11 @@ class CareRequest {
   final String status;
   final String? answer;
   final DateTime? answeredAt;
+
+  /// Why the agent is asking (written by Claude from the rule-based draft).
+  /// Null for older servers and for request kinds without an explanation.
+  final String? explanation;
+  bool get hasExplanation => (explanation ?? '').trim().isNotEmpty;
   bool get urgent => priority == 'urgent';
   int get rank => switch (priority) {
     'urgent' => 0,

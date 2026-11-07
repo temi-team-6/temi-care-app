@@ -278,6 +278,10 @@ class RequestSection extends StatelessWidget {
                   CareBadge(request.priorityLabel, urgent: request.urgent),
                   const SizedBox(height: 10),
                   Text(request.text, style: const TextStyle(height: 1.6)),
+                  if (request.hasExplanation) ...[
+                    const SizedBox(height: 10),
+                    RequestExplanation(request),
+                  ],
                   const SizedBox(height: 12),
                   RequestAnswerCard(
                     key: ValueKey('request-${request.id}'),
@@ -640,4 +644,45 @@ class _ResidentDetailsState extends State<ResidentDetails> {
       ],
     );
   }
+}
+
+
+/// Shows why the agent is asking. The server writes a rule-based draft and
+/// Claude may polish it; the app cannot tell which, so the label is neutral.
+class RequestExplanation extends StatelessWidget {
+  const RequestExplanation(this.request, {super.key});
+  final CareRequest request;
+  @override
+  Widget build(BuildContext context) => Container(
+    key: ValueKey('request-explanation-${request.id}'),
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFEFF5F4),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFFD3E4E1)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.auto_awesome, size: 16, color: teal),
+            SizedBox(width: 6),
+            Text(
+              '왜 이 질문을 드리나요?',
+              style: TextStyle(fontWeight: FontWeight.w700, color: teal),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(request.explanation!.trim(), style: const TextStyle(height: 1.6)),
+        const SizedBox(height: 8),
+        const Text(
+          '검사 기록을 바탕으로 만든 설명이며, 진단이 아닙니다.',
+          style: TextStyle(fontSize: 11, color: Color(0xFF637975)),
+        ),
+      ],
+    ),
+  );
 }
