@@ -4,6 +4,7 @@ import '../app.dart';
 import '../core/auth_client.dart';
 import '../core/care_models.dart';
 import '../core/care_repository.dart';
+import 'test_calendar.dart';
 import 'write_widgets.dart';
 
 class SurfaceCard extends StatelessWidget {
@@ -405,6 +406,13 @@ class _ResidentDetailsState extends State<ResidentDetails> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (summary.error == null && sessions != null) ...[
+            WeekStrip(name: summary.resident.name, sessions: sessions),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Divider(height: 1),
+            ),
+          ],
           const Text(
             '최근 검사 기록',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
