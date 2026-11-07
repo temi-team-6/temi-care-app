@@ -75,7 +75,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Proactive alert: when the agent creates a new request while the app is
   /// open, show a banner instead of silently refreshing the list.
   void _announceArrivals() {
-    if (!mounted || dashboard.arrivals.isEmpty) return;
+    if (!mounted) return;
+    if (dashboard.arrivals.isEmpty) {
+      _announceFinished();
+      return;
+    }
+    // A new request outranks a "test finished" notice from the same refresh.
+    dashboard.takeFinished();
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     final items = dashboard.takeArrivals();
@@ -126,6 +132,59 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     });
                   },
                 ),
+        ),
+      );
+  }
+
+  /// "검사 끝남" notice: a walking test ended while the app was open.
+  void _announceFinished() {
+    if (dashboard.finished.isEmpty) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final first = dashboard.takeFinished().first;
+    final name = first.resident.name;
+    final message = first.aborted
+        ? '$name님 걷기 검사가 중단됐어요'
+        : first.session.speed == null
+        ? '$name님 오늘 검사가 끝났어요'
+        : '$name님 오늘 검사가 끝났어요 · ${first.session.speedLabel}';
+    final residentId = first.resident.id;
+    final guardian = widget.auth.user?.role == UserRole.guardian;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('finished-banner'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: first.aborted ? const Color(0xFF6B5B3E) : teal,
+          duration: const Duration(seconds: 5),
+          content: Row(
+            children: [
+              Icon(
+                first.aborted ? Icons.pause_circle_outline : Icons.check_circle,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(message)),
+            ],
+          ),
+          action: SnackBarAction(
+            key: const Key('finished-open'),
+            label: '보기',
+            textColor: Colors.white,
+            onPressed: () {
+              if (!mounted) return;
+              setState(() {
+                reportResidentId = null;
+                chatResidentId = null;
+                if (guardian) {
+                  dashboard.select(residentId);
+                } else {
+                  staffSelectedId = residentId;
+                }
+              });
+            },
+          ),
         ),
       );
   }

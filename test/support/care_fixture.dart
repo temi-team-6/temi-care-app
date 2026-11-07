@@ -25,10 +25,15 @@ Map<String, dynamic> person(int id, String name) => {
   'name': name,
   'birth_year': 1948,
 };
-Map<String, dynamic> record(int id, String date, {double? speed = 1.2}) => {
+Map<String, dynamic> record(
+  int id,
+  String date, {
+  double? speed = 1.2,
+  String status = 'completed',
+}) => {
   'session_id': id,
   'started_at': date,
-  'status': 'completed',
+  'status': status,
   'synthetic': true,
   'single_speed_mps': speed,
   'dual_task_cost': {'animals': 12.5, 'countdown': null},
@@ -64,6 +69,7 @@ class CareFixture {
   int residentsStatus = 200;
   int? brokenTrend;
   bool noSessions = false;
+  final Map<int, List<Map<String, dynamic>>> extraSessions = {};
   final List<Uri> calls = [];
 
   Future<http.Response> respond(http.Request request) async {
@@ -93,6 +99,7 @@ class CareFixture {
               : [
                   record(1, '2026-10-01T00:00:00Z'),
                   record(2, '2026-11-01T00:00:00Z', speed: null),
+                  ...?extraSessions[id],
                 ],
         );
       }

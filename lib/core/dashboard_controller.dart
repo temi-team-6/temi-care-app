@@ -18,6 +18,18 @@ class DashboardController extends ChangeNotifier {
   List<CareRequest> arrivals = const [];
   Set<int>? _knownPending;
 
+  /// Sessions that finished (completed or aborted) since the previous load,
+  /// also derived from REST data only. Tracked per resident so a resident
+  /// whose trend failed to load is never announced from an empty baseline.
+  List<FinishedSession> finished = const [];
+  final Map<int, Map<int, String>> _knownSessions = {};
+
+  List<FinishedSession> takeFinished() {
+    final items = finished;
+    finished = const [];
+    return items;
+  }
+
   List<CareRequest> takeArrivals() {
     final items = arrivals;
     arrivals = const [];
@@ -38,6 +50,7 @@ class DashboardController extends ChangeNotifier {
       if (_disposed || (canApply != null && !canApply())) return;
       data = updated;
       _trackArrivals(updated);
+      _trackFinished(updated);
       if (!updated.residents.any((r) => r.resident.id == selectedId)) {
         selectedId = updated.residents.isEmpty
             ? null
@@ -66,9 +79,40 @@ class DashboardController extends ChangeNotifier {
     _knownPending = pending.map((r) => r.id).toSet();
   }
 
+  void _trackFinished(DashboardData updated) {
+    final fresh = <FinishedSession>[];
+    for (final summary in updated.residents) {
+      final sessions = summary.sessions;
+      if (sessions == null) continue; // Trend failed; keep the old baseline.
+      final id = summary.resident.id;
+      final known = _knownSessions[id];
+      if (known != null) {
+        for (final session in sessions) {
+          final ended =
+              session.status == 'completed' || session.status == 'aborted';
+          if (ended && known[session.id] != session.status) {
+            fresh.add(FinishedSession(summary.resident, session));
+          }
+        }
+      }
+      _knownSessions[id] = {for (final s in sessions) s.id: s.status};
+    }
+    if (fresh.isNotEmpty) {
+      fresh.sort((a, b) => b.session.startedAt.compareTo(a.session.startedAt));
+      finished = [...fresh, ...finished];
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
     super.dispose();
   }
+}
+
+class FinishedSession {
+  const FinishedSession(this.resident, this.session);
+  final Resident resident;
+  final SessionRecord session;
+  bool get aborted => session.status == 'aborted';
 }
