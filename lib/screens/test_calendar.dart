@@ -22,14 +22,35 @@ List<SessionRecord> sessionsOn(List<SessionRecord> sessions, DateTime day) {
     ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
 }
 
-/// Green if any test finished that day, red if tests were only stopped.
-DayResult dayResult(List<SessionRecord> sessions, DateTime day) {
+/// A test that did not finish: aborted, or still "active" after its day
+/// has passed (the session was never closed).
+bool isStopped(SessionRecord s, {DateTime? now}) {
+  if (s.status == 'aborted') return true;
+  if (s.status != 'active') return false;
+  return _dateOnly(s.startedAt).isBefore(_dateOnly(now ?? DateTime.now()));
+}
+
+/// Red if any test that day stopped (problems surface first), green if
+/// every test finished, an outline while today's test is still running.
+DayResult dayResult(
+  List<SessionRecord> sessions,
+  DateTime day, {
+  DateTime? now,
+}) {
   final items = sessionsOn(sessions, day);
   if (items.isEmpty) return DayResult.none;
-  if (items.any((s) => s.status == 'completed')) return DayResult.done;
+  if (items.any((s) => isStopped(s, now: now))) return DayResult.stopped;
   if (items.any((s) => s.status == 'active')) return DayResult.running;
-  return DayResult.stopped;
+  return DayResult.done;
 }
+
+/// Day list order: stopped tests first, then by time.
+List<SessionRecord> problemsFirst(List<SessionRecord> items, {DateTime? now}) =>
+    items.toList()..sort((a, b) {
+      final p =
+          (isStopped(b, now: now) ? 1 : 0) - (isStopped(a, now: now) ? 1 : 0);
+      return p != 0 ? p : a.startedAt.compareTo(b.startedAt);
+    });
 
 Color? _fill(DayResult r) => switch (r) {
   DayResult.done => _green,
@@ -100,8 +121,8 @@ class _Legend extends StatelessWidget {
     spacing: 12,
     runSpacing: 4,
     children: [
-      _item(_green, '검사 완료'),
-      _item(_red, '검사 중단'),
+      _item(_green, '모두 완료'),
+      _item(_red, '중단 있음'),
       _item(const Color(0xFFD5DDDB), '검사 없음'),
     ],
   );
@@ -125,7 +146,11 @@ class WeekStrip extends StatelessWidget {
     final start = weekStart(now);
     final days = [for (var i = 0; i < 7; i++) start.add(Duration(days: i))];
     final doneCount = days
-        .where((d) => !d.isAfter(now) && dayResult(sessions, d) == DayResult.done)
+        .where(
+          (d) =>
+              !d.isAfter(now) &&
+              dayResult(sessions, d, now: now) == DayResult.done,
+        )
         .length;
     final pastDays = days.where((d) => !d.isAfter(now)).length;
     return InkWell(
@@ -190,7 +215,7 @@ class WeekStrip extends StatelessWidget {
                           : _DayDot(
                               key: ValueKey('week-day-${days[i].day}'),
                               day: days[i],
-                              result: dayResult(sessions, days[i]),
+                              result: dayResult(sessions, days[i], now: now),
                             ),
                     ],
                   ),
@@ -240,12 +265,15 @@ class _MonthCalendarScreenState extends State<MonthCalendarScreen> {
       for (var d = 1; d <= daysInMonth; d++) DateTime(month.year, month.month, d),
     ];
     final done = monthDays
-        .where((d) => dayResult(widget.sessions, d) == DayResult.done)
+        .where((d) => _result(d) == DayResult.done)
         .length;
     final stopped = monthDays
-        .where((d) => dayResult(widget.sessions, d) == DayResult.stopped)
+        .where((d) => _result(d) == DayResult.stopped)
         .length;
-    final picked = sessionsOn(widget.sessions, selected);
+    final picked = problemsFirst(
+      sessionsOn(widget.sessions, selected),
+      now: widget.today,
+    );
     final canGoNext = DateTime(month.year, month.month + 1)
         .isBefore(DateTime(widget.today.year, widget.today.month + 1));
 
@@ -280,7 +308,7 @@ class _MonthCalendarScreenState extends State<MonthCalendarScreen> {
             ],
           ),
           Text(
-            '완료 $done일 · 중단 $stopped일',
+            '모두 완료 $done일 · 중단 있음 $stopped일',
             textAlign: TextAlign.center,
             style: const TextStyle(color: _muted, fontSize: 12),
           ),
@@ -323,18 +351,21 @@ class _MonthCalendarScreenState extends State<MonthCalendarScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
-                  s.status == 'completed'
-                      ? Icons.check_circle
-                      : s.status == 'aborted'
+                  isStopped(s, now: widget.today)
                       ? Icons.pause_circle
+                      : s.status == 'completed'
+                      ? Icons.check_circle
                       : Icons.timelapse,
-                  color: s.status == 'completed'
-                      ? _green
-                      : s.status == 'aborted'
+                  color: isStopped(s, now: widget.today)
                       ? _red
+                      : s.status == 'completed'
+                      ? _green
                       : teal,
                 ),
-                title: Text('${displayTime(s.startedAt).substring(11)} · ${s.statusLabel}'),
+                title: Text(
+                  '${displayTime(s.startedAt).substring(11)} · '
+                  '${s.status == 'active' && isStopped(s, now: widget.today) ? '검사 끝나지 않음' : s.statusLabel}',
+                ),
                 subtitle: Text(
                   '보행 ${s.speedLabel}${s.synthetic ? ' · 시연용 가상 기록' : ''}',
                 ),
@@ -348,6 +379,9 @@ class _MonthCalendarScreenState extends State<MonthCalendarScreen> {
       ),
     );
   }
+
+  DayResult _result(DateTime d) =>
+      dayResult(widget.sessions, d, now: widget.today);
 
   Widget _cell(int day, int daysInMonth) {
     if (day < 1 || day > daysInMonth) return const SizedBox(height: 40);
@@ -370,7 +404,7 @@ class _MonthCalendarScreenState extends State<MonthCalendarScreen> {
             ? Text('$day', style: const TextStyle(color: Color(0xFFB5C2BF)))
             : _DayDot(
                 day: date,
-                result: dayResult(widget.sessions, date),
+                result: _result(date),
                 size: 32,
               ),
       ),
