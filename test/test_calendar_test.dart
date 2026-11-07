@@ -49,7 +49,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('6일 중 1일 완료'), findsOneWidget);
+    expect(find.text('6일 중 1일 모두 완료'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('week-strip')));
     await tester.pumpAndSettle();
@@ -60,12 +60,17 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('month-day-5')));
     await tester.pumpAndSettle();
     expect(find.text('11월 5일 검사'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('09:00'), 200);
     // The 11:00 stop is listed above the earlier 09:00 completed test.
     expect(
       tester.getTopLeft(find.textContaining('11:00')).dy,
       lessThan(tester.getTopLeft(find.textContaining('09:00')).dy),
     );
 
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('month-prev')),
+      -200,
+    );
     await tester.tap(find.byKey(const Key('month-prev')));
     await tester.pumpAndSettle();
     expect(find.text('2026년 10월'), findsOneWidget);

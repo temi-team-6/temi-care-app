@@ -170,31 +170,29 @@ class WeekStrip extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            const Row(
               children: [
-                const Text(
-                  '이번 주 검사',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                Expanded(
+                  child: Text(
+                    '이번 주 검사',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '$pastDays일 중 $doneCount일 완료',
-                  style: const TextStyle(fontSize: 12, color: _muted),
-                ),
-                const Spacer(),
-                const Text(
-                  '한 달 보기',
-                  style: TextStyle(fontSize: 12, color: teal),
-                ),
-                const Icon(Icons.chevron_right, size: 18, color: teal),
+                Text('한 달 보기', style: TextStyle(fontSize: 12, color: teal)),
+                Icon(Icons.chevron_right, size: 18, color: teal),
               ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$pastDays일 중 $doneCount일 모두 완료',
+              style: const TextStyle(fontSize: 12, color: _muted),
             ),
             const SizedBox(height: 12),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 for (var i = 0; i < 7; i++)
-                  Column(
+                  Expanded(
+                    child: Column(
                     children: [
                       Text(
                         _weekdays[i],
@@ -203,8 +201,8 @@ class WeekStrip extends StatelessWidget {
                       const SizedBox(height: 6),
                       days[i].isAfter(now)
                           ? SizedBox(
-                              width: 36,
-                              height: 36,
+                              width: 34,
+                              height: 34,
                               child: Center(
                                 child: Text(
                                   '${days[i].day}',
@@ -216,8 +214,10 @@ class WeekStrip extends StatelessWidget {
                               key: ValueKey('week-day-${days[i].day}'),
                               day: days[i],
                               result: dayResult(sessions, days[i], now: now),
+                              size: 34,
                             ),
                     ],
+                  ),
                   ),
               ],
             ),
