@@ -14,6 +14,7 @@ import 'write_widgets.dart';
 import 'resident_registration.dart';
 import 'weekly_report_screen.dart';
 import 'chat_screen.dart';
+import 'daily_summary.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -458,8 +459,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               },
             ),
           ),
+        const SizedBox(height: 4),
+        SurfaceCard(
+          padding: 0,
+          child: Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+            key: const Key('daily-summary-card'),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 4,
+            ),
+            leading: const Icon(Icons.summarize_outlined, color: teal),
+            title: const Text(
+              '오늘의 관찰 요약',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: const Text('긴급하지 않은 기록을 하루치로 모아 봅니다'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openDailySummary(data),
+          ),
+          ),
+        ),
       ],
     );
+  }
+
+  Future<void> _openDailySummary(DashboardData data) async {
+    FocusScope.of(context).unfocus();
+    final residentId = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => DailySummaryScreen(
+          repository: dashboard.repository,
+          data: data,
+        ),
+      ),
+    );
+    if (!mounted || residentId == null) return;
+    setState(() => staffSelectedId = residentId);
   }
 
   @override
@@ -517,6 +554,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
               actions: [
+                if (!guardian && dashboard.data != null)
+                  IconButton(
+                    key: const Key('daily-summary'),
+                    tooltip: '오늘의 관찰 요약',
+                    onPressed: () => _openDailySummary(dashboard.data!),
+                    icon: const Icon(Icons.summarize_outlined),
+                  ),
                 IconButton(
                   key: const Key('refresh'),
                   tooltip: '새로고침',

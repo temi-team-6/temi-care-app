@@ -72,7 +72,10 @@ class DashboardController extends ChangeNotifier {
     final pending = requests.where((r) => r.status == 'pending').toList();
     final known = _knownPending;
     if (known != null) {
-      final fresh = pending.where((r) => !known.contains(r.id)).toList()
+      // Digest-priority requests wait for the daily summary instead.
+      final fresh = pending
+          .where((r) => !known.contains(r.id) && r.priority != 'digest')
+          .toList()
         ..sort((a, b) => a.rank.compareTo(b.rank));
       if (fresh.isNotEmpty) arrivals = [...fresh, ...arrivals];
     }

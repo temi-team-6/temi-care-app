@@ -70,6 +70,7 @@ class CareFixture {
   int? brokenTrend;
   bool noSessions = false;
   final Map<int, List<Map<String, dynamic>>> extraSessions = {};
+  final Map<int, List<Map<String, dynamic>>> dayNotes = {};
   final List<Uri> calls = [];
 
   Future<http.Response> respond(http.Request request) async {
@@ -103,7 +104,9 @@ class CareFixture {
                 ],
         );
       }
-      if (path == '/api/residents/$id/observations') return jsonResponse([]);
+      if (path == '/api/residents/$id/observations') {
+        return jsonResponse(dayNotes[id] ?? []);
+      }
     }
     return jsonResponse({}, 404);
   }
