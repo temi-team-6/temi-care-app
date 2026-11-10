@@ -38,13 +38,51 @@ Flutter 앱 하나에서 서버가 확인한 역할에 따라 보호자·요양�
 검사 끝남·중단      → "B님 오늘 검사가 끝났어요 · 1.30 m/s" 배너
 ```
 
-- **새 요청 도착 배너**: 앱을 열어 둔 동안 에이전트가 만든 새 요청을 알리고, ‘보기’로 해당 어르신 화면으로 이동합니다. 앱을 처음 열 때 이미 있던 요청은 알리지 않습니다.
-- **판단 해설**: 요청에 서버의 `explanation`이 있으면 카드에 ‘왜 이 질문을 드리나요?’로 표시합니다. 진단이 아니라는 안내를 함께 둡니다.
-- **챗봇 이전 대화**: `GET /api/residents/{id}/chat`으로 지난 대화를 불러오고, AI 답변과 시연용 고정 응답을 구분해 표시합니다.
+제목을 누르면 해당 화면 캡처가 펼쳐집니다. 캡처는 로컬 서버와 트윈 시나리오로 만든 시연용 가상 기록이며, 에뮬레이터가 UTC라 화면의 시각은 한국 시간보다 9시간 이릅니다.
+
+<details>
+<summary><b>새 요청 도착 배너</b>: 앱을 열어 둔 동안 에이전트가 만든 새 요청을 알리고, ‘보기’로 해당 어르신 화면으로 이동합니다. 앱을 처음 열 때 이미 있던 요청은 알리지 않습니다.</summary>
+<br>
+<img src="docs/screenshots/0.1.5/arrival-banner.png" alt="긴급 요청 도착 배너" width="300">
+</details>
+
+<details>
+<summary><b>판단 해설</b>: 요청에 서버의 <code>explanation</code>이 있으면 카드에 ‘왜 이 질문을 드리나요?’로 표시합니다. 진단이 아니라는 안내를 함께 둡니다.</summary>
+<br>
+<img src="docs/screenshots/0.1.5/request-explanation.png" alt="보호자 질문의 판단 해설" width="300">
+</details>
+
+<details>
+<summary><b>챗봇 이전 대화</b>: <code>GET /api/residents/{id}/chat</code>으로 지난 대화를 불러오고, AI 답변과 시연용 고정 응답을 구분해 표시합니다.</summary>
+<br>
+<img src="docs/screenshots/0.1.5/chat-history.png" alt="질문 챗봇 이전 대화" width="300">
+</details>
+
+<details>
+<summary><b>검사 끝남·중단 배너</b>: 새로고침 때 검사 상태를 비교해 끝난 검사를 알립니다. 같은 새로고침에 새 요청이 있으면 요청 배너가 우선합니다.</summary>
+<br>
+<img src="docs/screenshots/0.1.5/finished-banner.png" alt="검사 끝남 배너" width="300">
+</details>
+
+<details>
+<summary><b>이번 주 검사</b>: 어르신 상세에 월~일 7칸을 표시합니다. 초록은 모두 완료, 빨강은 중단 있음, 회색은 검사 없음입니다. 날짜가 지났는데 ‘진행 중’으로 남은 검사도 중단으로 봅니다.</summary>
+<br>
+<img src="docs/screenshots/0.1.5/week-strip.png" alt="이번 주 검사 7칸" width="300">
+</details>
+
+<details>
+<summary><b>한 달 검사 달력</b>: ‘이번 주 검사’를 누르면 열립니다. 달을 넘기고, 날짜를 누르면 그날 검사 목록을 중단 기록부터 보여 줍니다.</summary>
+<br>
+<img src="docs/screenshots/0.1.5/month-calendar.png" alt="한 달 검사 달력" width="300">
+</details>
+
+<details>
+<summary><b>오늘의 관찰 요약 (요양사)</b>: 상단 요약 아이콘 또는 어르신 목록 아래 카드에서 엽니다. 어르신별로 오늘 검사 횟수·중단·관찰 기록·긴급하지 않은 확인 요청을 모으고, 기록 없는 분은 한 줄로 정리합니다. 긴급 요청은 이미 배너로 알렸으므로 제외합니다.</summary>
+<br>
+<img src="docs/screenshots/0.1.5/daily-summary.png" alt="오늘의 관찰 요약" width="300">
+</details>
+
 - **새 실시간 이벤트**: `observation.created`, `session.ended`를 받으면 화면을 다시 조회합니다.
-- **검사 끝남·중단 배너**: 새로고침 때 검사 상태를 비교해 끝난 검사를 알립니다. 같은 새로고침에 새 요청이 있으면 요청 배너가 우선합니다.
-- **검사 달력**: 어르신 상세에 이번 주(월~일) 7칸을 표시합니다. 초록은 모두 완료, 빨강은 중단 있음, 회색은 검사 없음입니다. 날짜가 지났는데 ‘진행 중’으로 남은 검사도 중단으로 봅니다. 누르면 한 달 달력이 열리고, 날짜를 누르면 그날 검사 목록을 중단 기록부터 보여 줍니다.
-- **오늘의 관찰 요약 (요양사)**: 상단 요약 아이콘 또는 어르신 목록 아래 카드에서 엽니다. 어르신별로 오늘 검사 횟수·중단·관찰 기록·긴급하지 않은 확인 요청을 모으고, 기록 없는 분은 한 줄로 정리합니다. 긴급 요청은 이미 배너로 알렸으므로 제외합니다.
 
 색과 요약은 기록을 모아 보여 줄 뿐이며 건강 상태를 판단하지 않습니다.
 
@@ -91,6 +129,16 @@ flutter run -d emulator-5554
 ```
 
 서버를 바꾸려면 `--dart-define=API_BASE_URL=https://example.com/api`를 전달합니다. HTTPS를 사용하며, 비밀번호와 토큰은 소스나 로그에 기록하지 않습니다.
+
+## 화면 캡처 갱신
+
+README의 0.1.5 캡처는 `tools/capture_screens.ps1`로 다시 찍습니다. 에뮬레이터와 로컬 서버를 켠 뒤 실행하고, 안내에 맞춰 화면을 띄우고 Enter를 누르면 `docs/screenshots/0.1.5/`에 저장됩니다. 시연용 계정과 가상 기록 화면만 찍습니다.
+
+`tools/screen_agent.ps1`은 AI 도우미가 에뮬레이터를 대신 조작해 캡처할 때 쓰는 보조 스크립트입니다. `build/screen_agent/cmd.txt`에 적힌 탭·스와이프·영문 입력·캡처 명령만 adb로 실행하며, 창을 닫으면 멈춥니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\capture_screens.ps1
+```
 
 ## 검사
 
