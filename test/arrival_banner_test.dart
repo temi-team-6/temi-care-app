@@ -52,4 +52,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('arrival-banner')), findsNothing);
   });
+
+  testWidgets('a banner does not carry over to the next login', (
+    tester,
+  ) async {
+    final fixture = CareFixture();
+    await tester.pumpWidget(TemiApp(controller: fixture.auth()));
+    await tester.pumpAndSettle();
+    fixture.pending.add(careRequest(10, 2, 'urgent'));
+    await tester.tap(find.byKey(const Key('refresh')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('arrival-banner')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('logout')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('arrival-banner')), findsNothing);
+  });
 }

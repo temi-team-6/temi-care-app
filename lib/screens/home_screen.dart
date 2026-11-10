@@ -208,7 +208,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
+  /// Banners live in the app-wide messenger, so they would survive a logout
+  /// and appear over the next account's screens. Clear them with the home.
+  ScaffoldMessengerState? _messenger;
+
+  @override
   void dispose() {
+    _messenger?.clearSnackBars();
     WidgetsBinding.instance.removeObserver(this);
     live?.removeListener(_liveChanged);
     live?.dispose();
