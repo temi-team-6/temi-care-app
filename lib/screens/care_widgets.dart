@@ -305,6 +305,8 @@ class RequestSection extends StatelessWidget {
           repository: repository,
           residentId: residentId,
           globalOnly: globalOnly,
+          // A new request list (each refresh) reloads an open history.
+          revision: requests,
         ),
       ],
     ),
@@ -362,9 +364,20 @@ class _ResidentDetailsState extends State<ResidentDetails> {
     _load();
   }
 
-  Future<void> _load() async {
+  @override
+  void didUpdateWidget(covariant ResidentDetails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A dashboard refresh hands over a new summary: reload quietly, keeping
+    // the current content on screen until the new data arrives.
+    if (!identical(oldWidget.summary, widget.summary)) {
+      _load(quiet: profile != null && error == null);
+    }
+  }
+
+  Future<void> _load({bool quiet = false}) async {
+    if (quiet && loading) return;
     setState(() {
-      loading = true;
+      if (!quiet) loading = true;
       error = null;
       notesError = null;
     });
@@ -393,7 +406,8 @@ class _ResidentDetailsState extends State<ResidentDetails> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = errorMessage(e));
+      // A failed quiet refresh keeps the details already on screen.
+      if (mounted && !quiet) setState(() => error = errorMessage(e));
     } finally {
       if (mounted) setState(() => loading = false);
     }

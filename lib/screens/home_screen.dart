@@ -102,6 +102,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         SnackBar(
           key: const Key('arrival-banner'),
           behavior: SnackBarBehavior.floating,
+          // A banner with an action would otherwise stay until tapped.
+          persist: false,
           backgroundColor: urgent ? const Color(0xFF963D26) : teal,
           duration: Duration(seconds: urgent ? 10 : 5),
           content: Row(
@@ -157,6 +159,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         SnackBar(
           key: const Key('finished-banner'),
           behavior: SnackBarBehavior.floating,
+          persist: false,
           backgroundColor: first.aborted ? const Color(0xFF6B5B3E) : teal,
           duration: const Duration(seconds: 5),
           content: Row(
@@ -244,9 +247,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 22),
       ResidentDetails(
-        key: ValueKey(
-          '${summary.resident.id}-${data.loadedAt.microsecondsSinceEpoch}',
-        ),
+        // Keyed by person only: an automatic refresh updates the details in
+        // place instead of rebuilding them, so the scroll position is kept.
+        key: ValueKey('${summary.resident.id}'),
         repository: dashboard.repository,
         summary: summary,
         requests: data.requests == null
