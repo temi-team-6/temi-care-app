@@ -164,6 +164,7 @@ class TrialRecord {
     'task_not_engaged' => '말소리가 거의 들리지 않음',
     'no_measurement' => '측정이 안 됨',
     'early_start' => '신호 전에 출발',
+    'no_person' => '시작선에 서 계신 모습이 안 보임',
     _ => '측정 문제',
   };
 }
