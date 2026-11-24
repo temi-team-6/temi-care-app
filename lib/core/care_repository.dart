@@ -64,6 +64,16 @@ class CareRepository {
     return items;
   }
 
+  Future<SessionDetail> session(int residentId, int sessionId) async {
+    try {
+      return SessionDetail.fromJson(
+        await auth.getObject('residents/$residentId/sessions/$sessionId'),
+      );
+    } on TypeError {
+      throw const ApiException('검사 내용을 읽지 못했습니다. 다시 시도해 주세요.');
+    }
+  }
+
   Future<List<CareRequest>> requests({String? status = 'pending'}) async {
     final items = await _list(
       status == null ? 'requests' : 'requests?status=$status',

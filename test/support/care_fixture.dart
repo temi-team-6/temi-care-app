@@ -71,6 +71,8 @@ class CareFixture {
   bool noSessions = false;
   final Map<int, List<Map<String, dynamic>>> extraSessions = {};
   final Map<int, List<Map<String, dynamic>>> dayNotes = {};
+  /// session id → GET /api/residents/{id}/sessions/{session id} body.
+  final Map<int, Map<String, dynamic>> sessionDetails = {};
   final List<Uri> calls = [];
 
   Future<http.Response> respond(http.Request request) async {
@@ -103,6 +105,11 @@ class CareFixture {
                   ...?extraSessions[id],
                 ],
         );
+      }
+      final detail = RegExp('^/api/residents/$id/sessions/(\\d+)\$').firstMatch(path);
+      if (detail != null) {
+        final body = sessionDetails[int.parse(detail.group(1)!)];
+        return body == null ? jsonResponse({}, 404) : jsonResponse(body);
       }
       if (path == '/api/residents/$id/observations') {
         return jsonResponse(dayNotes[id] ?? []);

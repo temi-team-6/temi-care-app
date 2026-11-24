@@ -4,6 +4,7 @@ import '../app.dart';
 import '../core/auth_client.dart';
 import '../core/care_models.dart';
 import '../core/care_repository.dart';
+import 'session_detail.dart';
 import 'test_calendar.dart';
 import 'write_widgets.dart';
 
@@ -413,6 +414,19 @@ class _ResidentDetailsState extends State<ResidentDetails> {
     }
   }
 
+  void _openSession(BuildContext context, SessionRecord session) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SessionDetailScreen(
+          repository: widget.repository,
+          residentId: widget.summary.resident.id,
+          name: widget.summary.resident.name,
+          session: session,
+        ),
+      ),
+    );
+  }
+
   Widget _history() {
     final summary = widget.summary;
     final sessions = summary.sessions;
@@ -421,7 +435,11 @@ class _ResidentDetailsState extends State<ResidentDetails> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (summary.error == null && sessions != null) ...[
-            WeekStrip(name: summary.resident.name, sessions: sessions),
+            WeekStrip(
+              name: summary.resident.name,
+              sessions: sessions,
+              onOpenSession: (s) => _openSession(context, s),
+            ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Divider(height: 1),
@@ -456,9 +474,24 @@ class _ResidentDetailsState extends State<ResidentDetails> {
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Divider(height: 1),
               ),
-              Text(
-                displayTime(session.startedAt),
-                style: const TextStyle(fontWeight: FontWeight.w700),
+              InkWell(
+                key: ValueKey('session-${session.id}'),
+                onTap: () => _openSession(context, session),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        displayTime(session.startedAt),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const Text(
+                      '자세히',
+                      style: TextStyle(color: teal, fontSize: 12),
+                    ),
+                    const Icon(Icons.chevron_right, color: teal, size: 18),
+                  ],
+                ),
               ),
               const SizedBox(height: 9),
               Wrap(

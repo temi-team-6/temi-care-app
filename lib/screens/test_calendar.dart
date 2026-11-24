@@ -135,10 +135,14 @@ class WeekStrip extends StatelessWidget {
     required this.name,
     required this.sessions,
     this.today,
+    this.onOpenSession,
   });
   final String name;
   final List<SessionRecord> sessions;
   final DateTime? today;
+
+  /// Opens one test's details from the month calendar's day list.
+  final void Function(SessionRecord)? onOpenSession;
 
   @override
   Widget build(BuildContext context) {
@@ -162,6 +166,7 @@ class WeekStrip extends StatelessWidget {
             name: name,
             sessions: sessions,
             today: now,
+            onOpenSession: onOpenSession,
           ),
         ),
       ),
@@ -237,10 +242,12 @@ class MonthCalendarScreen extends StatefulWidget {
     required this.name,
     required this.sessions,
     required this.today,
+    this.onOpenSession,
   });
   final String name;
   final List<SessionRecord> sessions;
   final DateTime today;
+  final void Function(SessionRecord)? onOpenSession;
 
   @override
   State<MonthCalendarScreen> createState() => _MonthCalendarScreenState();
@@ -349,7 +356,14 @@ class _MonthCalendarScreenState extends State<MonthCalendarScreen> {
           else
             for (final s in picked)
               ListTile(
+                key: ValueKey('month-session-${s.id}'),
                 contentPadding: EdgeInsets.zero,
+                onTap: widget.onOpenSession == null
+                    ? null
+                    : () => widget.onOpenSession!(s),
+                trailing: widget.onOpenSession == null
+                    ? null
+                    : const Icon(Icons.chevron_right),
                 leading: Icon(
                   isStopped(s, now: widget.today)
                       ? Icons.pause_circle

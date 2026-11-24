@@ -114,6 +114,83 @@ class SessionRecord {
       speed == null ? '측정값 없음' : '${speed!.toStringAsFixed(2)} m/s';
 }
 
+/// One walk inside a test. For the talking walks the server stores what it
+/// transcribed (STT) and the counts it took from that; the app only shows them.
+class TrialRecord {
+  const TrialRecord({
+    required this.id,
+    required this.condition,
+    required this.attempt,
+    required this.valid,
+    required this.invalidReason,
+    required this.speed,
+    required this.wordCount,
+    required this.errorCount,
+    required this.transcript,
+  });
+  factory TrialRecord.fromJson(Map<String, dynamic> json) => TrialRecord(
+    id: json['id'] as int,
+    condition: json['condition'] as String,
+    attempt: json['attempt'] as int,
+    valid: json['status'] == 'valid',
+    invalidReason: json['invalid_reason'] as String?,
+    speed: (json['speed_mps'] as num?)?.toDouble(),
+    wordCount: json['word_count'] as int?,
+    errorCount: json['error_count'] as int?,
+    transcript: json['transcript'] as String?,
+  );
+  final int id;
+  final String condition;
+  final int attempt;
+  final bool valid;
+  final String? invalidReason;
+  final double? speed;
+  final int? wordCount;
+  final int? errorCount;
+  final String? transcript;
+
+  String get conditionLabel => switch (condition) {
+    'single' => '그냥 걷기',
+    'animals' => '동물 이름 말하며 걷기',
+    'countdown' => '숫자 거꾸로 세며 걷기',
+    _ => '걷기',
+  };
+  String get speedLabel =>
+      speed == null ? '측정값 없음' : '${speed!.toStringAsFixed(2)} m/s';
+  String get reasonLabel => switch (invalidReason) {
+    'stopped' => '중간에 멈춤',
+    'out_of_frame' => '카메라 밖으로 걸음',
+    'multiple_persons' => '다른 사람이 지나감',
+    'task_not_engaged' => '말소리가 거의 들리지 않음',
+    'no_measurement' => '측정이 안 됨',
+    'early_start' => '신호 전에 출발',
+    _ => '측정 문제',
+  };
+}
+
+class SessionDetail {
+  const SessionDetail({required this.endReason, required this.trials});
+  factory SessionDetail.fromJson(Map<String, dynamic> json) => SessionDetail(
+    endReason: json['end_reason'] as String?,
+    trials: [
+      for (final t in json['trials'] as List<dynamic>)
+        TrialRecord.fromJson(t as Map<String, dynamic>),
+    ],
+  );
+  final String? endReason;
+  final List<TrialRecord> trials;
+
+  /// Walks in test order (single → animals → countdown), retries after the
+  /// walk they repeat.
+  List<TrialRecord> get ordered {
+    const order = {'single': 0, 'animals': 1, 'countdown': 2};
+    return [...trials]..sort((a, b) {
+      final c = (order[a.condition] ?? 9).compareTo(order[b.condition] ?? 9);
+      return c != 0 ? c : a.attempt.compareTo(b.attempt);
+    });
+  }
+}
+
 class Observation {
   const Observation({
     required this.id,
