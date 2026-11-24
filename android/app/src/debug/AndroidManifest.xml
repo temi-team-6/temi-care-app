@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 개발용 빌드만: 에뮬레이터에서 로컬 서버(http://10.0.2.2:8000)에 붙을 수 있게
+         보안 없는 http 통신을 허용한다. 출시용(release) 빌드에는 들어가지 않는다. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>
