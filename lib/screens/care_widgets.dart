@@ -151,10 +151,14 @@ class ResidentTile extends StatelessWidget {
     required this.summary,
     required this.requests,
     required this.onTap,
+    this.selected = false,
   });
   final ResidentSummary summary;
   final List<CareRequest>? requests;
   final VoidCallback onTap;
+
+  /// Shown in the detail pane next to the list (tablet layout).
+  final bool selected;
   @override
   Widget build(BuildContext context) {
     final latest = summary.latest;
@@ -167,8 +171,13 @@ class ResidentTile extends StatelessWidget {
         ? '즉시 확인 요청'
         : '확인 요청 ${requests!.length}건';
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      color: selected ? const Color(0xFFEAF4F2) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: selected
+            ? const BorderSide(color: teal, width: 1.5)
+            : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
