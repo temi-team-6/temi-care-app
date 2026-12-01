@@ -331,11 +331,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _staff(DashboardData data) {
+  /// Tablet (two panes): the person beside the list. Until one is tapped,
+  /// the first by priority is shown so the right pane is never empty.
+  int? _shownStaffId(DashboardData data) =>
+      data.residents.any((s) => s.resident.id == staffSelectedId)
+      ? staffSelectedId
+      : data.prioritized.firstOrNull?.resident.id;
+
+  Widget _staffPane(DashboardData data) {
+    final id = _shownStaffId(data);
+    final shown = data.residents.where((s) => s.resident.id == id).firstOrNull;
+    if (shown == null) {
+      return const EmptyPanel(
+        icon: Icons.people_outline,
+        title: '담당 어르신이 없습니다',
+        message: '담당자에게 계정 연결을 확인해 주세요.',
+      );
+    }
+    return _person(shown, data);
+  }
+
+  Widget _staff(DashboardData data, {bool wide = false}) {
     final selected = data.residents
         .where((s) => s.resident.id == staffSelectedId)
         .firstOrNull;
-    if (selected != null) return _person(selected, data);
+    if (selected != null && !wide) return _person(selected, data);
+    final shownId = wide ? _shownStaffId(data) : null;
     final visible = data.prioritized
         .where(
           (s) =>
@@ -464,6 +485,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: ResidentTile(
               key: ValueKey('resident-${summary.resident.id}'),
               summary: summary,
+              selected: summary.resident.id == shownId,
               requests: data.requests == null
                   ? null
                   : data.requestsFor(summary.resident.id),
@@ -513,6 +535,136 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() => staffSelectedId = residentId);
   }
 
+  /// Loading bar and errors shown above the content.
+  List<Widget> _notices(DashboardData? data, {required bool registering}) => [
+    if (!registering && dashboard.loading) ...[
+      const LinearProgressIndicator(),
+      const SizedBox(height: 18),
+      if (data == null) const Text('어르신 정보를 불러오고 있습니다.'),
+    ],
+    if (widget.auth.error != null) ...[
+      ErrorNotice(widget.auth.error!),
+      const SizedBox(height: 16),
+    ],
+    if (!registering && dashboard.error != null) ...[
+      ErrorNotice(
+        data == null
+            ? dashboard.error!
+            : '새로고침하지 못해 이전 정보를 표시합니다. ${dashboard.error}',
+      ),
+      TextButton(
+        onPressed: widget.auth.saving ? null : _refresh,
+        child: const Text('다시 불러오기'),
+      ),
+      const SizedBox(height: 16),
+    ],
+  ];
+
+  /// Handled-request history and when the data was last loaded.
+  List<Widget> _footer(DashboardData data, {required bool withHistory}) => [
+    if (withHistory)
+      CompletedRequests(
+        repository: dashboard.repository,
+        title: '전체 처리 기록 보기',
+        revision: data.loadedAt,
+      ),
+    const SizedBox(height: 22),
+    Text(
+      '마지막 조회 ${displayTime(data.loadedAt)}',
+      style: const TextStyle(fontSize: 11, color: Color(0xFF637975)),
+    ),
+    if (live != null) ...[
+      const SizedBox(height: 8),
+      Text(
+        widget.auth.hasPendingInput && live!.pending
+            ? '작성 중인 내용을 유지하고 있습니다. 작성을 마치면 자동 갱신합니다.'
+            : live!.online
+            ? '요청 실시간 수신 · 기록은 30초마다 갱신'
+            : '실시간 연결 재시도 중 · 기록은 30초마다 확인',
+        style: const TextStyle(fontSize: 11, color: Color(0xFF637975)),
+      ),
+    ],
+  ];
+
+  /// Tablet landscape for staff: the resident list stays on the left and the
+  /// chosen person (or the weekly report / registration) fills the right.
+  Widget _twoPanes({
+    required DashboardData data,
+    required AppUser user,
+    required bool registering,
+    required bool subview,
+    required ResidentSummary? viewed,
+    required VoidCallback back,
+  }) {
+    Widget right;
+    if (registering) {
+      right = ResidentRegistration(staffName: user.name);
+    } else if (subview && viewed == null) {
+      right = const Text('어르신 정보를 확인할 수 없습니다. 목록으로 돌아가 주세요.');
+    } else if (reportResidentId != null) {
+      right = WeeklyReportScreen(
+        key: ValueKey('report-$reportResidentId'),
+        summary: viewed!,
+        onRefresh: _refresh,
+      );
+    } else if (chatResidentId != null) {
+      right = ChatScreen(
+        key: ValueKey('chat-$chatResidentId'),
+        resident: viewed!.resident,
+        repository: dashboard.repository,
+        onRecords: () {
+          back();
+          unawaited(_refresh());
+        },
+      );
+    } else {
+      right = _staffPane(data);
+    }
+    return Row(
+      key: const Key('two-panes'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 420,
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              key: const Key('home-scroll'),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 4, 16, 24),
+              children: [
+                CareBadge(
+                  '${user.roleLabel} 홈',
+                  labelKey: const Key('role-home'),
+                ),
+                const SizedBox(height: 16),
+                ..._notices(data, registering: registering),
+                _staff(data, wide: true),
+                const SizedBox(height: 16),
+                ..._footer(data, withHistory: true),
+              ],
+            ),
+          ),
+        ),
+        const VerticalDivider(width: 1, color: Color(0xFFE1E8E1)),
+        Expanded(
+          child: ListView(
+            key: const Key('detail-pane'),
+            padding: const EdgeInsets.fromLTRB(28, 8, 28, 32),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 820),
+                  child: right,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.auth.user;
@@ -522,7 +674,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       animation: dashboard,
       builder: (context, _) {
         final data = dashboard.data;
+        // Tablet landscape: staff see the list and the chosen person side by
+        // side. Phones and portrait tablets keep the one-column layout.
+        final wide = !guardian && MediaQuery.sizeOf(context).width >= 900;
         final inDetail =
+            !wide &&
             !guardian &&
             data != null &&
             data.residents.any((s) => s.resident.id == staffSelectedId);
@@ -595,7 +751,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ],
             ),
             body: SafeArea(
-              child: RefreshIndicator(
+              child: wide && data != null
+                  ? _twoPanes(
+                      data: data,
+                      user: user,
+                      registering: registering,
+                      subview: subview,
+                      viewed: viewed,
+                      back: back,
+                    )
+                  : RefreshIndicator(
                 onRefresh: registering ? () async {} : _refresh,
                 child: ListView(
                   key: const Key('home-scroll'),
@@ -628,28 +793,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ],
                             if (registering)
                               ResidentRegistration(staffName: user.name),
-                            if (!registering && dashboard.loading) ...[
-                              const LinearProgressIndicator(),
-                              const SizedBox(height: 18),
-                              if (data == null)
-                                const Text('어르신 정보를 불러오고 있습니다.'),
-                            ],
-                            if (widget.auth.error != null) ...[
-                              ErrorNotice(widget.auth.error!),
-                              const SizedBox(height: 16),
-                            ],
-                            if (!registering && dashboard.error != null) ...[
-                              ErrorNotice(
-                                data == null
-                                    ? dashboard.error!
-                                    : '새로고침하지 못해 이전 정보를 표시합니다. ${dashboard.error}',
-                              ),
-                              TextButton(
-                                onPressed: widget.auth.saving ? null : _refresh,
-                                child: const Text('다시 불러오기'),
-                              ),
-                              const SizedBox(height: 16),
-                            ],
+                            ..._notices(data, registering: registering),
                             if (!registering && data != null) ...[
                               if (subview && viewed == null)
                                 const Text('어르신 정보를 확인할 수 없습니다. 목록으로 돌아가 주세요.')
@@ -672,34 +816,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               else
                                 guardian ? _guardian(data) : _staff(data),
                               const SizedBox(height: 16),
-                              if (!subview)
-                                CompletedRequests(
-                                  repository: dashboard.repository,
-                                  title: '전체 처리 기록 보기',
-                                  revision: data.loadedAt,
-                                ),
-                              const SizedBox(height: 22),
-                              Text(
-                                '마지막 조회 ${displayTime(data.loadedAt)}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Color(0xFF637975),
-                                ),
-                              ),
-                              if (live != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  widget.auth.hasPendingInput && live!.pending
-                                      ? '작성 중인 내용을 유지하고 있습니다. 작성을 마치면 자동 갱신합니다.'
-                                      : live!.online
-                                      ? '요청 실시간 수신 · 기록은 30초마다 갱신'
-                                      : '실시간 연결 재시도 중 · 기록은 30초마다 확인',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Color(0xFF637975),
-                                  ),
-                                ),
-                              ],
+                              ..._footer(data, withHistory: !subview),
                             ],
                             const SizedBox(height: 24),
                           ],
