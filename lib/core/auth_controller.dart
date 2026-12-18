@@ -44,7 +44,7 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<LiveSocket> openLive() =>
-      _authorized((token) => IoLiveSocket.connect(client.liveUri(token)));
+      _authorized((token) => connectLiveSocket(client.liveUri(token)));
   void _update() {
     if (!_disposed) notifyListeners();
   }
