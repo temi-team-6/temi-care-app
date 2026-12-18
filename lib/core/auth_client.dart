@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 enum UserRole { guardian, staff }
@@ -45,16 +46,19 @@ class ApiException implements Exception {
   final bool uncertain;
 }
 
+/// API_BASE_URL wins. Otherwise phones use the public server, and the web
+/// build talks to the server it was opened from (same origin as /app/).
+String defaultBaseUrl() {
+  const fromBuild = String.fromEnvironment('API_BASE_URL');
+  if (fromBuild.isNotEmpty) return fromBuild;
+  if (kIsWeb) return '${Uri.base.origin}/api';
+  return 'https://temi.hylink.kr/api';
+}
+
 class AuthClient {
   AuthClient({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
-      _baseUrl =
-          (baseUrl ??
-                  const String.fromEnvironment(
-                    'API_BASE_URL',
-                    defaultValue: 'https://temi.hylink.kr/api',
-                  ))
-              .replaceAll(RegExp(r'/+$'), '');
+      _baseUrl = (baseUrl ?? defaultBaseUrl()).replaceAll(RegExp(r'/+$'), '');
   final http.Client _client;
   final String _baseUrl;
   static const _timeout = Duration(seconds: 15);

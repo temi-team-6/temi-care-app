@@ -1,33 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-abstract interface class LiveSocket {
-  Stream<dynamic> get messages;
-  void send(String message);
-  Future<void> close();
-}
+import 'live_socket.dart';
 
-class IoLiveSocket implements LiveSocket {
-  IoLiveSocket(this.socket);
-  final WebSocket socket;
-  static Future<LiveSocket> connect(Uri uri) async =>
-      IoLiveSocket(await WebSocket.connect(uri.toString()));
-  @override
-  Stream<dynamic> get messages => socket;
-  @override
-  void send(String message) => socket.add(message);
-  @override
-  Future<void> close() async {
-    try {
-      await socket.close();
-    } catch (_) {
-      /* Already disconnected. */
-    }
-  }
-}
+export 'live_socket.dart';
+// Phones use dart:io; the web build (iPad Safari) uses the browser's WebSocket.
+export 'live_socket_io.dart'
+    if (dart.library.js_interop) 'live_socket_web.dart';
 
 /// Events only invalidate REST data. No event payload is displayed or written.
 class LiveUpdates extends ChangeNotifier {
