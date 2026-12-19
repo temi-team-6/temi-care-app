@@ -106,6 +106,7 @@ class LiveUpdates extends ChangeNotifier {
         case 'request.created':
         case 'request.updated':
         case 'observation.created':
+        case 'session.started':
         case 'session.ended':
           invalidate();
       }
