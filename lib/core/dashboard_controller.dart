@@ -24,6 +24,16 @@ class DashboardController extends ChangeNotifier {
   List<FinishedSession> finished = const [];
   final Map<int, Map<int, String>> _knownSessions = {};
 
+  /// Sessions that started since the previous load (a card was tapped).
+  /// Staff only show these; a quieter notice than [finished].
+  List<FinishedSession> started = const [];
+
+  List<FinishedSession> takeStarted() {
+    final items = started;
+    started = const [];
+    return items;
+  }
+
   List<FinishedSession> takeFinished() {
     final items = finished;
     finished = const [];
@@ -84,6 +94,7 @@ class DashboardController extends ChangeNotifier {
 
   void _trackFinished(DashboardData updated) {
     final fresh = <FinishedSession>[];
+    final begun = <FinishedSession>[];
     for (final summary in updated.residents) {
       final sessions = summary.sessions;
       if (sessions == null) continue; // Trend failed; keep the old baseline.
@@ -95,6 +106,9 @@ class DashboardController extends ChangeNotifier {
               session.status == 'completed' || session.status == 'aborted';
           if (ended && known[session.id] != session.status) {
             fresh.add(FinishedSession(summary.resident, session));
+          } else if (session.status == 'active' &&
+              !known.containsKey(session.id)) {
+            begun.add(FinishedSession(summary.resident, session));
           }
         }
       }
@@ -103,6 +117,10 @@ class DashboardController extends ChangeNotifier {
     if (fresh.isNotEmpty) {
       fresh.sort((a, b) => b.session.startedAt.compareTo(a.session.startedAt));
       finished = [...fresh, ...finished];
+    }
+    if (begun.isNotEmpty) {
+      begun.sort((a, b) => b.session.startedAt.compareTo(a.session.startedAt));
+      started = [...begun, ...started];
     }
   }
 

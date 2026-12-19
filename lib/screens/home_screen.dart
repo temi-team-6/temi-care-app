@@ -83,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     // A new request outranks a "test finished" notice from the same refresh.
     dashboard.takeFinished();
+    dashboard.takeStarted();
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     final items = dashboard.takeArrivals();
@@ -141,7 +142,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// "검사 끝남" notice: a walking test ended while the app was open.
   void _announceFinished() {
-    if (dashboard.finished.isEmpty) return;
+    if (dashboard.finished.isEmpty) {
+      _announceStarted();
+      return;
+    }
+    dashboard.takeStarted(); // The result says more than "it began".
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     final first = dashboard.takeFinished().first;
@@ -186,6 +191,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 } else {
                   staffSelectedId = residentId;
                 }
+              });
+            },
+          ),
+        ),
+      );
+  }
+
+  /// "검사 시작" notice for staff: short, no sound, no colour alarm.
+  /// Guardians only hear about results, so they never see this.
+  void _announceStarted() {
+    if (dashboard.started.isEmpty) return;
+    final first = dashboard.takeStarted().first;
+    if (widget.auth.user?.role == UserRole.guardian) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final residentId = first.resident.id;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('started-banner'),
+          behavior: SnackBarBehavior.floating,
+          persist: false,
+          backgroundColor: const Color(0xFF3F5257),
+          duration: const Duration(seconds: 3),
+          content: Row(
+            children: [
+              const Icon(Icons.directions_walk, color: Colors.white),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${first.resident.name}님이 검사를 시작했어요')),
+            ],
+          ),
+          action: SnackBarAction(
+            key: const Key('started-open'),
+            label: '보기',
+            textColor: Colors.white,
+            onPressed: () {
+              if (!mounted) return;
+              setState(() {
+                reportResidentId = null;
+                chatResidentId = null;
+                staffSelectedId = residentId;
               });
             },
           ),
